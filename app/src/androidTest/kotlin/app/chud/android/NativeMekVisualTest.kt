@@ -227,9 +227,20 @@ class NativeMekVisualTest {
         compose.runOnUiThread{audio.play(item)}
         await{audio.seekable}
         compose.onNodeWithContentDescription("Pause audio").assertExists()
+        compose.onNodeWithContentDescription("Expand player").performClick()
         compose.onNodeWithContentDescription("Pause playing reply").performClick()
         await{!audio.playRequested}
         compose.onNodeWithContentDescription("Resume audio").assertExists()
+        compose.onNodeWithTag("reply_audio_seek").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .75f, centerY)) }
+        // Pointer coordinates include the Slider thumb inset; check the intended seek region.
+        await { audio.positionMs in 63_000L..72_000L }
+        compose.onNodeWithTag("reply_audio_seek").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .25f, centerY)) }
+        await { audio.positionMs in 18_000L..27_000L }
+        compose.onNodeWithTag("reply_audio_seek").performTouchInput {
+            swipe(androidx.compose.ui.geometry.Offset(width * .25f, centerY), androidx.compose.ui.geometry.Offset(width * .5f, centerY), 250)
+        }
+        await { audio.positionMs in 42_000L..48_000L }
+        assertEquals(1, acquisitions)
         compose.runOnUiThread{audio.seek(30_000)}
         await{audio.positionMs in 29_500L..30_500L}
         compose.onNodeWithContentDescription("Forward 15 seconds").performClick()
@@ -246,6 +257,10 @@ class NativeMekVisualTest {
         compose.onNodeWithTag("reply_audio_seek").assertIsDisplayed()
         compose.onNodeWithContentDescription("Resume playing reply").performClick()
         await{audio.playRequested}
+        compose.onNodeWithTag("reply_audio_seek").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .6f, centerY)) }
+        await { audio.positionMs in 51_000L..57_000L }
+        assertTrue(audio.playRequested)
+        assertEquals(1, acquisitions)
         compose.onNodeWithTag("read_aloud_source").assertTextEquals("Chud design")
         capture("chat-audio")
         compose.runOnUiThread{audio.play(item.copy(target=item.target.copy(message="second-synthetic-message"),revision="synthetic-audio-v2"))}
@@ -266,8 +281,18 @@ class NativeMekVisualTest {
         compose.onNodeWithContentDescription("Minimize player").performClick()
         compose.onNodeWithContentDescription("Resume playing reply").assertIsDisplayed()
         compose.onNodeWithContentDescription("Expand player").assertIsDisplayed()
-        compose.onNodeWithText("Audio queue").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Audio queue").assertIsDisplayed()
         capture("large-compact-player")
+        compose.runOnUiThread { audio.toggle() }
+        await { audio.playRequested }
+        val current = audio.current
+        compose.onNodeWithContentDescription("Hide audio controls").performClick()
+        compose.onNodeWithTag("read_aloud_player").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(audio.playRequested); assertEquals(current, audio.current); assertEquals(2.5f, audio.speed) }
+        compose.onNodeWithContentDescription("Open activity").performClick()
+        compose.onNodeWithText("Show audio controls").performClick()
+        compose.onNodeWithContentDescription("Expand player").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(audio.playRequested); assertEquals(current, audio.current); assertEquals(2, acquisitions) }
         compose.runOnIdle{assertEquals(feed.account,workspace.accountScope)}
     }
 }

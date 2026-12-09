@@ -66,6 +66,12 @@ internal class ReadAloudPlayback(
 
     var current by mutableStateOf<ReadAloudItem?>(null)
         private set
+    var controlsHidden by mutableStateOf(false)
+        private set
+    var controlsExpanded by mutableStateOf(false)
+
+    fun hideControls() { controlsHidden = true; controlsExpanded = false }
+    fun showControls() { controlsHidden = false }
     var queue by mutableStateOf<List<ReadAloudItem>>(emptyList())
         private set
     var captureState by mutableStateOf(AudioCaptureState.CONNECTING)
@@ -118,6 +124,7 @@ internal class ReadAloudPlayback(
 
     fun restrictTo(scope: String?) {
         if (workspace == scope) return
+        controlsHidden = false; controlsExpanded = false
         stop()
         queueStore.forgetSession()
         reader = null
@@ -140,6 +147,7 @@ internal class ReadAloudPlayback(
     fun play(item: ReadAloudItem) {
         if (item.target.scope to item.target.conversation in deletedConversations) return
         if (item.target.scope != workspace || !beginPlaybackRequest()) return
+        showControls()
         val requested = operation
         workspaceCommand(settlePreparation = true) { activeScope, generation ->
             if (operation != requested) return@workspaceCommand
@@ -247,6 +255,7 @@ internal class ReadAloudPlayback(
     }
 
     fun toggle() {
+        showControls()
         if (current == null) {
             next()
         } else if (playRequested) {

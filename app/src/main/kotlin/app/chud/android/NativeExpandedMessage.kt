@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.text.TextRange
 
 /** Native alternate view. Closing retains the originating editor; it is not a commit or Send. */
 @Composable
@@ -50,6 +51,17 @@ internal fun ExpandedMessageSurface(
 }
 
 internal class ComposerExpansionHost {
+    class Selection(val field: TextFieldState, val text: String, val range: TextRange)
+    private var focused: TextFieldState? = null
+    var pendingSelection by mutableStateOf<Selection?>(null)
+        private set
+    fun focus(field: TextFieldState, focused: Boolean) {
+        if (focused) this.focused = field else if (this.focused === field) this.focused = null
+    }
+    fun captureSelection(): Selection? = pendingSelection ?: focused?.let { Selection(it, it.text.toString(), it.selection) }
+    fun restoreSelection(value: Selection?) { if (value != null) pendingSelection = value }
+    fun restored(value: Selection) { if (pendingSelection === value) pendingSelection = null }
+    fun forget(owner: TextFieldState) { if (focused === owner) focused = null; dismiss(owner) }
     class View(val owner: TextFieldState, val close: () -> Unit, val content: @Composable () -> Unit)
     var current by mutableStateOf<View?>(null)
         private set
@@ -63,6 +75,14 @@ internal val LocalComposerExpansionHost = staticCompositionLocalOf<ComposerExpan
 @Composable
 internal fun NativeComposerExpansionHost(content: @Composable () -> Unit) {
     val host = remember { ComposerExpansionHost() }
+    val selection = host.pendingSelection
+    LaunchedEffect(selection) {
+        if (selection != null) {
+            withFrameNanos { }
+            if (selection.field.text.contentEquals(selection.text)) selection.field.edit { this.selection = selection.range }
+            host.restored(selection)
+        }
+    }
     CompositionLocalProvider(LocalComposerExpansionHost provides host) {
         Box(Modifier.fillMaxSize()) {
             Box(if (host.current == null) Modifier else Modifier.clearAndSetSemantics {}) { content() }

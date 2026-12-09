@@ -118,7 +118,8 @@ internal fun ReadAloudQueueBar(
     conversationTitles: Map<String, String>,
 ) {
     var showQueue by remember { mutableStateOf(false) }
-    var expanded by remember(audio) { mutableStateOf(true) }
+    if (audio.controlsHidden) return
+    val expanded = audio.controlsExpanded
     val current = audio.current
     val outsideReply = current != null
     val showBar = outsideReply || audio.queue.isNotEmpty() || audio.queueError != null
@@ -145,11 +146,10 @@ internal fun ReadAloudQueueBar(
                         modifier=Modifier.testTag("read_aloud_source"))
                 }
             }
-            TextButton(onClick = { showQueue = true },modifier=Modifier.heightIn(min=48.dp)) {
-                Text(if (audio.queue.isEmpty()) "Audio queue" else "Audio queue · ${audio.queue.size}",style=MaterialTheme.typography.labelMedium)
-            }
+            WorkspaceIconButton(WorkspaceGlyph.HEADPHONES, "Audio queue", { showQueue = true })
             if(current!=null)WorkspaceIconButton(if(expanded)WorkspaceGlyph.DOWN else WorkspaceGlyph.FULLSCREEN,
-                if(expanded)"Minimize player" else "Expand player",{expanded=!expanded})
+                if(expanded)"Minimize player" else "Expand player",{audio.controlsExpanded=!expanded})
+            WorkspaceIconButton(WorkspaceGlyph.CLOSE, "Hide audio controls", audio::hideControls)
         }
         if(current!=null&&expanded) {
             val pause=audio.playRequested

@@ -1,5 +1,7 @@
 # Temporary Chat creation — development after 0.1.81
 
+The0.1.82 UI release includes these internal foundations without adding a production creation control. The broader creation work remains paused.
+
 R65 remains partial. Native Save is shipped in 0.1.81; this work prepares account-offered personalization and completed-turn retention for a full native creation flow. There is no production new-Temporary-Chat button yet. Existing temporary follow-ups and Save retain their scope and uncertainty guarantees.
 
 ## Account-offered personalization

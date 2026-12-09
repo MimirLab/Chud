@@ -94,7 +94,7 @@ class NativeRegenerationTest {
         val feed=object:Feed(){override suspend fun regenerate(request:TurnRequest,observe:suspend(TurnStreamEvent)->Unit):TurnStreamEnd{
             observe(TurnStreamEvent.Ready);writes++;saved=true;return TurnStreamEnd(true,"error")
         }}
-        show(feed);compose.onNodeWithContentDescription("Retry reply").performClick();ready(hasText("Check new answer"))
+        show(feed);compose.onNodeWithContentDescription("Retry reply").performClick();ready(hasContentDescription("Open activity"));compose.onNodeWithContentDescription("Open activity").performClick();ready(hasText("Check new answer"))
         compose.onAllNodesWithText("Keep current answers").assertCountEquals(0)
         compose.onNodeWithText("Check new answer").performClick();ready(hasText("Review current answers"))
         compose.onAllNodesWithText("Keep current answers").assertCountEquals(0)

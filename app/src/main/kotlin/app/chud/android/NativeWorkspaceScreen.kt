@@ -340,6 +340,21 @@ internal fun NativeWorkspaceScreen(
     val conversationTitles = remember(workspace.conversations) {
         workspace.conversations.mapNotNull { item -> item.title?.let { item.id to it } }.toMap()
     }
+    var activityOpen by remember(account, generation) { mutableStateOf(false) }
+    val branchStatusVisible = turns.pending?.request?.takeIf { it.configuration?.branchTarget != null }?.scope?.conversation?.conversation != branches.draft?.id || branches.draft == null
+    val activityCount = listOf(
+        turns.occupied || turns.error != null || turns.completed != null && turns.visible(),
+        steering.occupied || steering.error != null || steering.completed != null && steering.visible(),
+        regenerations.pending != null || regenerations.error != null || regenerations.busy,
+        queue.ready && queue.matchesScope(account, generation) && (queue.items.isNotEmpty() || queue.enqueuing || queue.error != null),
+        projectSources.pending != null || projectSources.error != null,
+        shares.unresolved || shares.error != null,
+        account != null && (writingSaves.pending != null || writingSaves.notice != null || writingSaves.busy),
+        account != null && (deletions.pending != null || deletions.error != null),
+        account != null && (temporarySaves.pending != null || temporarySaves.error != null),
+        branchStatusVisible && (branches.draft != null || branches.error != null || branches.busy),
+        workspaceAudio?.let { it.current != null || it.queue.isNotEmpty() || it.queueError != null } == true,
+    ).count { it }
     val editor = remember(account) { ReplyDraftSession() }
     val homePrompt = remember { HomePromptSession() }
     val promptDraft = remember(account) { homePrompt.forAccount(account) }
@@ -364,7 +379,8 @@ internal fun NativeWorkspaceScreen(
     }
     androidx.compose.runtime.SideEffect { tableThread?.let { tableReader?.updatePrivacy(it.privacy) } }
     CompositionLocalProvider(LocalMathWorker provides mathWorker, LocalTableLayoutPreferences provides appearanceSettings.tables,
-        LocalTableLayoutReader provides tableReader) {
+        LocalTableLayoutReader provides tableReader,
+        LocalWorkspaceActivity provides WorkspaceActivityAccess(activityCount) { keyboard?.hide(); activityOpen = true }) {
     ModalNavigationDrawer(
         drawerState = drawer,
         gesturesEnabled = drawer.isOpen,
@@ -406,18 +422,8 @@ internal fun NativeWorkspaceScreen(
             )
         },
     ) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().testTag("workspace_surface")) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                NativeTurnStatus(turns, queue::stopResponse)
-                NativeTurnStatus(steering)
-                RegenerationStatus(regenerations)
-                NativeQueuedPrompts(queue, account, generation)
-                ProjectSourceStatus(projectSources)
-                ReplyShareStatus(shares)
-                if (account != null && (writingSaves.pending != null || writingSaves.notice != null)) WritingSaveStatus(writingSaves)
-                if (account != null) ConversationDeleteStatus(deletions)
-                if (account != null) TemporaryChatSaveStatus(temporarySaves)
-                if (turns.pending?.request?.takeIf { it.configuration?.branchTarget != null }?.scope?.conversation?.conversation != branches.draft?.id || branches.draft == null) BranchStatus(branches)
                 val pendingHome = turns.pending?.takeIf { turns.address?.conversation == null && turns.visible() }
                 val thread = workspace.thread ?: pendingHome?.let {
                     ProviderThread(it.request.scope.conversation.conversation, "New chat", emptyList(), null, emptyMap())
@@ -518,6 +524,22 @@ internal fun NativeWorkspaceScreen(
                     }
                 }
             }
+        }
+    }
+    if (activityOpen) WorkspacePanel("Activity", { activityOpen = false }, "workspace_activity_panel") {
+        if (activityCount == 0) Text("Nothing needs attention.", style = MaterialTheme.typography.bodyMedium)
+        NativeTurnStatus(turns, queue::stopResponse, showDismiss = false)
+        NativeTurnStatus(steering, showDismiss = false)
+        RegenerationStatus(regenerations)
+        NativeQueuedPrompts(queue, account, generation)
+        ProjectSourceStatus(projectSources)
+        ReplyShareStatus(shares)
+        if (account != null && (writingSaves.pending != null || writingSaves.notice != null)) WritingSaveStatus(writingSaves)
+        if (account != null) ConversationDeleteStatus(deletions)
+        if (account != null) TemporaryChatSaveStatus(temporarySaves)
+        if (branchStatusVisible) BranchStatus(branches)
+        workspaceAudio?.takeIf { it.current != null || it.queue.isNotEmpty() || it.queueError != null }?.let { playback ->
+            TextButton(onClick = { playback.showControls(); activityOpen = false }) { Text("Show audio controls") }
         }
     }
     }
@@ -717,12 +739,12 @@ private fun WorkspaceHeader(
         title={
             if(title==null)ChudWordmark()
             else Column {
-                Text(title,Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium,
+                Text(title,Modifier.testTag("workspace_title").semantics{heading()},style=MaterialTheme.typography.titleMedium,
                     fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
                 Text("Chud · parody client", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },actions={actions()})
+        },actions={WorkspaceActivityButton(); actions()})
 }
 
 @Composable
@@ -978,6 +1000,10 @@ private fun ColumnScope.NativeThreadScreen(
             (message.sourceMessageId == pending?.operationId && turns.pending?.state == app.chud.core.TurnState.ACKNOWLEDGED)
     }.map { it.copy(blocks = emptyList(), generation = null, terminal = false) } else emptyList()
     val questions = remember(thread, head, questionIncoming) { thread.pendingQuestions(head, questionIncoming) }
+    val forms = remember(account, thread.id) { mutableMapOf<String, QuestionFormState>() }
+    val currentQuestions = questions.firstOrNull().takeUnless { shared }
+    val form = currentQuestions?.let { forms.getOrPut(it.request.itemId) { QuestionFormState(it.request) } }
+
     var historicalActivity by remember(account, thread.id, head) { mutableStateOf<Map<String?, List<app.chud.core.provider.ActivityRow>>>(emptyMap()) }
     var historicalClocks by remember(account, thread.id, head) { mutableStateOf<Map<String?, app.chud.core.provider.ActivityClock>>(emptyMap()) }
     LaunchedEffect(thread, head) {
@@ -1104,6 +1130,9 @@ private fun ColumnScope.NativeThreadScreen(
                 )
                 if (!shared && branchDraft == null && requestDelete != null) DropdownMenuItem(text = { Text("Delete chat", color = MaterialTheme.colorScheme.error) }, enabled = !loading, onClick = {
                     toolsOpen = false; requestDelete()
+                })
+                if (form != null) DropdownMenuItem(text = { Text("Answer ChatGPT’s question") }, modifier = Modifier.testTag("reopen_questions"), onClick = {
+                    toolsOpen = false; form.expanded = true
                 })
                 DropdownMenuItem(text = { Text("Find in conversation") }, onClick = { toolsOpen = false; findOpen = true })
                 for (forward in listOf(false, true)) {
@@ -1367,9 +1396,6 @@ private fun ColumnScope.NativeThreadScreen(
             ?: thread.queuedReplyAnchor()?.let { QueueDependency.Remote(it) }
         val queueHere = alternateHead == null && (externallyActive || turns.occupied && turns.visible() && turns.remoteConversation == thread.id) &&
             replyPoint?.let { thread.hasAncestor(it, head) } == true && queueDependency != null
-        val forms = remember(account, thread.id) { mutableMapOf<String, QuestionFormState>() }
-        val currentQuestions = questions.firstOrNull()
-        val form = currentQuestions?.let { forms.getOrPut(it.request.itemId) { QuestionFormState(it.request) } }
         var questionModels by remember(account, thread.id) { mutableStateOf<List<ProviderModel>>(emptyList()) }
         LaunchedEffect(questionEntry, currentQuestions?.request?.model) {
             if (questionEntry != null && currentQuestions != null) {
@@ -1389,9 +1415,19 @@ private fun ColumnScope.NativeThreadScreen(
             NativeQuestions(currentQuestions, form, canSend = queue.ready && queue.matchesScope(account, generation) &&
                 !queue.processing && questionEntry?.loaded == true && !questionEntry.busy &&
                 !regenerations.occupied && (activeTask || !externallyActive && !steering.occupied) && answerSession.canAnswerQuestion(requested),
-                taskModel = label, refresh = reload, send = { reply -> if (questionEntry != null) answerSession.answerQuestion(questionEntry, composer, reply) })
+                taskModel = label, refresh = reload, send = { reply -> if (questionEntry != null) answerSession.answerQuestion(questionEntry, composer, reply) },
+                blockedReason = when {
+                    !queue.ready || !queue.matchesScope(account, generation) -> "Checking saved requests…"
+                    queue.processing -> "A queued message is sending."
+                    questionEntry?.loaded != true || questionEntry.busy -> "Loading answer controls…"
+                    regenerations.occupied -> "A retry needs attention in Activity."
+                    steering.occupied && !activeTask -> "An instruction needs attention in Activity."
+                    externallyActive && !activeTask -> "Wait for the current response to finish."
+                    !answerSession.canAnswerQuestion(requested) -> "A saved request needs attention in Activity."
+                    else -> null
+                })
         }
-        if (form?.expanded != true) {
+        run {
             if (instructionMode) Text("Send an instruction to the running task", Modifier.padding(horizontal = 18.dp),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (replyPoint != null && replyPoint != head) Text("Draft at an earlier reply point", Modifier.padding(horizontal = 18.dp),
@@ -1406,6 +1442,11 @@ private fun ColumnScope.NativeThreadScreen(
                 sendEnabled = queue.ready && queue.matchesScope(account, generation) && !queue.processing && !steering.occupied &&
                     regenerations.ready && !regenerations.occupied && (instructionMode || !turns.occupied && !externallyActive) && entry?.loaded == true && !entry.busy && (instructionMode || workspace.composerToolReady(entry)),
                 sendLabel = if (instructionMode) "Send instruction" else "Send message",
+                stop = if (turns.transmitting && turns.visible()) queue::stopResponse
+                    else if (regenerations.busy && regenerations.pending?.request?.configuration?.conversationId == thread.id &&
+                        regenerations.pending?.state != app.chud.core.TurnState.READY) regenerations::stop else null,
+                stopEnabled = !turns.stopping,
+                stopReplacesSend = !instructionMode,
                 queue = if (queueHere && entry != null && queueDependency != null) { field ->
                     queue.enqueue(entry, field, composer, composerStorage, queueDependency,
                         thread.projectId ?: (destination as? ChatGptLink.Conversation)?.projectId, generation)

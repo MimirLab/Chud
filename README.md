@@ -33,16 +33,22 @@ Chud wraps your own signed-in ChatGPT session in a native Android workspace, wit
 - **Hammer out da documents.** Open writing panels in a native reader, edit with Preview and Undo/Redo, and save changes to ChatGPT. Browse Library document versions and explicitly restore an earlier version while keeping your unsaved draft. Open current Library images and linked files in native controls.
 - **Keep da dispatch straight.** Read email draft headers, edit the body, and keep its Subject and recipients intact when saving to ChatGPT. Copy or download the draft with its headers.
 - **Watch da work.** Follow streamed thinking summaries, tool activity and supported nested agent updates in their own native tree. Inspect the task and available result while keeping your parent draft ready.
-- **Listen while you build.** Play ChatGPT’s own Read Aloud audio through a persistent deck with buffering, seeking, ±15-second skips, speed control up to 3× and an audio queue.
+- **Listen while you build.** Play ChatGPT’s own Read Aloud audio through a compact deck. Expand for a tappable, draggable timeline, buffering, ±15-second skips, speed up to 3× and an audio queue. Minimize or hide the controls while da sound keeps rollin’.
+- **Keep da workbench clear.** Questions wait for your tap. Open, close, hide and reopen them without losing answers. Pending operations live behind Activity, leaving your chat and composer room to breathe.
 - **Keep your place.** Branch drafts, expand long prompts, queue follow-ups and recover uncertain sends through explicit delivery checks.
 - **Keep da chats worth keepin’.** Save an open temporary chat to your ChatGPT history with a native action and recoverable confirmation.
-- **See wot went out.** Request details shows the submitted prompt, model, effort, files, delivery state and useful timing. Read the text received during the request in the same native view.
+- **See wot went out.** Activity’s Request details shows the submitted prompt, model, effort, files, delivery state and useful timing. Read the text received during the request in the same native view.
 - **Bring da loot.** Browse reply image galleries, zoom into diagrams, read native tables and equations, and save generated files through Android’s document picker.
 - **Tables stay where ya put ’em.** Choose Table or Rows for each table. Chud remembers your choice, with an app default in Appearance settings.
 - **Read da old blueprints.** Open supported legacy Canvas documents in a native read-only reader, with Refresh, Copy and Download.
 - **Keep the workshop close.** Projects, account Library files, plugins, history search, usage and supported Dot messages live in Chud’s native workspace.
 - **Clear da scrap.** Rename, archive or delete chats in the native workspace. Review associated file cleanup before deleting; interrupted deletions keep a status check.
 - **Mind da links.** See each shared conversation’s audience, copy its link or stop sharing it from native Settings. Interrupted removals offer a status check while your chat draft stays put.
+
+<p align="center">
+<img src="docs/screenshots/workspace-controls.png" width="30%" alt="Synthetic native workspace with pending operations behind Activity and a compact question offer above the composer" />
+<img src="docs/screenshots/question-panel.png" width="30%" alt="Native question panel with Close, retained choices and an explicit recovery action" />
+</p>
 
 The [user guide](docs/using-chud.md) explains the available controls and their current coverage. The [requirements ledger](verification/requirements.csv) tracks the larger machine still being built, including local model assistance, routing and deeper integrations.
 

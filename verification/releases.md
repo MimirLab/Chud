@@ -42,6 +42,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Controllable workspace panels — v0.1.82
+
+VersionCode83 moves operation notices into opt-in Activity, keeps questions compact with close/hide/reopen and retained answers, preserves the composer and immediate Stop, and adds compact/expanded/hidden audio presentation with tested pointer seeking. The original signer and permanent Obtainium source remain. The README/guide use reviewed synthetic captures. [Verification](workspace-controls-0.1.82.md) records62distinct passing native cases plus the known debug-OS skip across separate runs,227core cases,25provider suites and remaining physical-device qualification. Existing internal Temporary Chat creation foundations are included without a production creation control; broader creation work remains paused.
+
 ## Native Save temporary chat — v0.1.81
 
 VersionCode82 adds native Save for an open temporary chat's selected branch, with a regular-history explanation, checkpointed returned identity, independent confirmation and native Open saved chat. Unknown results never automatically repeat Save. One guarded owned text-only different-ID conversion is independently verified; new Temporary Chat creation, upload/privacy policies and broader variants remain open. README/guide include a reviewed synthetic dialog. The original signer and permanent Obtainium source remain. [Release evidence](temporary-save-0.1.81.md) records exact controlled/live/package scope and remaining work.

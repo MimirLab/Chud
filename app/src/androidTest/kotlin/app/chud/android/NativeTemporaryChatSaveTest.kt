@@ -69,6 +69,7 @@ class NativeTemporaryChatSaveTest {
         compose.onNodeWithText("Open saved chat").assertDoesNotExist()
         compose.onNodeWithText("Review returned chat").performScrollTo().performClick()
         compose.waitUntil(5_000) { workspace.thread?.id == feed.savedId }
+        compose.onNodeWithContentDescription("Open activity").performClick()
         compose.onNodeWithText("Review chat save").performClick()
         compose.onNode(hasText("I reviewed the result", substring = true) and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText("Finish review").assertIsEnabled().performScrollTo().performClick()

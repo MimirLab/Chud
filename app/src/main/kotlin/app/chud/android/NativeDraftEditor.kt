@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -146,9 +147,10 @@ private fun DraftField(
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
 ) {
+    val host = LocalComposerExpansionHost.current
     TextField(
         state = field,
-        modifier = modifier.fillMaxWidth().testTag(tag),
+        modifier = modifier.fillMaxWidth().testTag(tag).onFocusChanged { host?.focus(field, it.isFocused) },
         enabled = enabled,
         lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 1, maxHeightInLines = if (expanded) Int.MAX_VALUE else 5),
         textStyle = MaterialTheme.typography.bodyLarge,
@@ -215,7 +217,7 @@ private fun ExpandableDraftComposer(
             }
         }
     }
-    DisposableEffect(field, host) { onDispose { host?.dismiss(field) } }
+    DisposableEffect(field, host) { onDispose { host?.forget(field) } }
     if (!expanded) {
         Column(Modifier.fillMaxWidth()) {
             contextActions()
@@ -228,10 +230,13 @@ private fun ExpandableDraftComposer(
 private fun ComposerFooter(
     expanded: Boolean, expand: () -> Unit, enabled: Boolean,
     action: WorkspaceGlyph, label: String, actionEnabled: Boolean, onAction: () -> Unit,
+    secondaryStop: (() -> Unit)? = null,
+    stopEnabled: Boolean = true,
     actions: @Composable () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) { actions() }
+        if (secondaryStop != null) WorkspaceIconButton(WorkspaceGlyph.STOP, "Stop response", secondaryStop, stopEnabled)
         Box(Modifier.padding(end = 6.dp, bottom = 5.dp)) {
             if (expanded) MekIconButton(action,label,onAction,enabled=actionEnabled)
             else WorkspaceIconButton(WorkspaceGlyph.FULLSCREEN, "Expand message", expand, enabled && LocalComposerExpansionHost.current != null)
@@ -269,7 +274,7 @@ internal fun HomePromptBar(
                     expanded = expanded,
                     modifier = Modifier.then(if (expanded) Modifier.weight(1f) else Modifier).focusRequester(focus),
                 )
-                ComposerFooter(expanded, expand, true, action, label, enabled, submit, actions)
+                ComposerFooter(expanded, expand, true, action, label, enabled, submit, actions = actions)
             }
         }
     }
@@ -298,6 +303,9 @@ internal fun DraftReplyBar(
     draftParent: String? = currentParent,
     queue: ((TextFieldState) -> Unit)? = null,
     queueEnabled: Boolean = true,
+    stop: (() -> Unit)? = null,
+    stopEnabled: Boolean = true,
+    stopReplacesSend: Boolean = true,
     actions: @Composable (TextFieldState, Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -372,10 +380,11 @@ internal fun DraftReplyBar(
                         }
                     }
                     ExpandableDraftComposer(entry.field) { expanded, focus, expand, collapse ->
-                        val action = if (send == null) WorkspaceGlyph.SAVE else WorkspaceGlyph.SEND
-                        val actionLabel = if (send == null) "Save draft" else sendLabel
-                        val actionEnabled = if (send == null) canSave else entry.loaded && entry.field.text.isNotBlank() && sendEnabled
-                        val submit: () -> Unit = if (send == null) saveDraft else ({ send(entry.field); if (expanded) collapse() })
+                        val useStop = stop != null && (stopReplacesSend || entry.field.text.isBlank())
+                        val action = if (useStop) WorkspaceGlyph.STOP else if (send == null) WorkspaceGlyph.SAVE else WorkspaceGlyph.SEND
+                        val actionLabel = if (useStop) "Stop response" else if (send == null) "Save draft" else sendLabel
+                        val actionEnabled = if (useStop) stopEnabled else if (send == null) canSave else entry.loaded && entry.field.text.isNotBlank() && sendEnabled
+                        val submit: () -> Unit = if (useStop) requireNotNull(stop) else if (send == null) saveDraft else ({ send(entry.field); if (expanded) collapse() })
                         DraftField(
                             field = entry.field,
                             tag = "reply_composer",
@@ -385,7 +394,8 @@ internal fun DraftReplyBar(
                             expanded = expanded,
                             modifier = Modifier.then(if (expanded) Modifier.weight(1f) else Modifier).focusRequester(focus),
                         )
-                        ComposerFooter(expanded, expand, entry.loaded, action, actionLabel, actionEnabled, submit) { actions(entry.field, entry.loaded) }
+                        ComposerFooter(expanded, expand, entry.loaded, action, actionLabel, actionEnabled, submit,
+                            secondaryStop = stop.takeUnless { useStop }, stopEnabled = stopEnabled) { actions(entry.field, entry.loaded) }
                         if (send != null && entry.field.text.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             if (queue != null) TextButton(enabled = entry.loaded && queueEnabled,
                                 modifier = Modifier.testTag("queue_message").semantics { contentDescription = "Queue message" },

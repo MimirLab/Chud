@@ -77,7 +77,7 @@ class NativeReplyShareTest {
         show(feed);compose.onNodeWithContentDescription("Share reply").performClick();ready(hasText("Create link"))
         compose.onNodeWithText("Create link").performClick();ready(hasText("Check link"))
         compose.onAllNodesWithText("Create link").assertCountEquals(0);compose.onAllNodesWithText("Share link").assertCountEquals(0)
-        compose.onNodeWithText("Close").performClick();ready(hasText("Review share"));compose.onNodeWithText("Review share").performClick();ready(hasText("Check link"))
+        compose.onNodeWithText("Close").performClick();compose.onNodeWithContentDescription("Open activity").performClick();ready(hasText("Review share"));compose.onNodeWithText("Review share").performClick();ready(hasText("Check link"))
         assertEquals(1,feed.writes);assertTrue(distributed.isEmpty())
     }
     private fun hideKeyboard(){

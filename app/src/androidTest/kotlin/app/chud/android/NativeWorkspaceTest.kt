@@ -1283,7 +1283,10 @@ class NativeWorkspaceTest {
         assertTrue(thread().containsInput(request.operationId, request.parentMessageId, request.text))
         assertEquals("edited-reply", thread().completedReplyHead(request.operationId))
         if (reading) {
-            compose.waitUntil(7_000) { compose.onAllNodes(hasTestTag("native_turn_status")).fetchSemanticsNodes().isEmpty() }
+            // Operation status is opt-in now; wait for the actual reader affordance instead.
+            compose.waitUntil(7_000) { runCatching {
+                compose.onNodeWithContentDescription("Jump to latest message").assertIsDisplayed()
+            }.isSuccess }
             compose.onNodeWithContentDescription("Jump to latest message").assertIsDisplayed().performClick()
         }
         awaitText("Edited answer")
@@ -1437,6 +1440,7 @@ class NativeWorkspaceTest {
         compose.onNodeWithTag("reply_composer").assertIsDisplayed()
         compose.onNodeWithTag("message_attachment_download_0").assertIsEnabled()
         assertEquals(1, sends)
+        compose.onNodeWithContentDescription("Open activity").performClick()
         compose.onNodeWithText("Request details").performClick()
         compose.onNodeWithText("Saved input").assertIsDisplayed()
         compose.onNodeWithText("Delivery").assertIsDisplayed()
@@ -1570,12 +1574,16 @@ class NativeWorkspaceTest {
         }
         awaitText("Question fixture")
         compose.onNode(hasText("Question fixture") and hasAnyAncestor(hasTestTag("workspace_landing"))).performClick()
+        awaitText("Answer 2 questions")
+        compose.onNodeWithTag("reply_composer").assertIsDisplayed()
+        compose.onNodeWithTag("send_question_answers").assertDoesNotExist()
+        compose.onNodeWithText("Answer 2 questions").performClick()
         awaitText("Which color?")
         compose.onNodeWithTag("send_question_answers").assertIsNotEnabled()
-        compose.onNodeWithText("Message instead").performClick()
+        compose.onNodeWithContentDescription("Close ChatGPT’s question").performClick()
         awaitText("Ordinary draft stays here")
         compose.onNodeWithTag("reply_composer").assertTextContains("Ordinary draft stays here")
-        compose.onNodeWithText("Answer ChatGPT’s question").performClick()
+        compose.onNodeWithText("Answer 2 questions").performClick()
         compose.onNodeWithText("Write an answer").performClick()
         compose.onNodeWithTag("question_answer").performTextInput("A custom color")
         compose.onNodeWithText("Amber").performClick()
@@ -1585,12 +1593,12 @@ class NativeWorkspaceTest {
         compose.onNodeWithText("Next").performClick()
         compose.onNodeWithTag("question_answer").performClick()
         compose.onNodeWithTag("question_answer").performTextInput("Use the darker shade")
-        if (InstrumentationRegistry.getArguments().getString("fixture-preview") == "true") compose.waitUntil(8_000) {
+        compose.waitUntil(8_000) {
             compose.runOnUiThread { compose.activity.window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true }
         }
         compose.onNodeWithTag("send_question_answers").assertIsDisplayed().assertIsEnabled()
         saveFixturePreview("native-question-keyboard")
-        compose.runOnUiThread { compose.activity.window.insetsController?.hide(WindowInsets.Type.ime()) }
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitUntil(8_000) {
             compose.runOnUiThread {
                 compose.activity.window.decorView.rootWindowInsets?.let {
@@ -3073,7 +3081,8 @@ class NativeWorkspaceTest {
     @kotlin.OptIn(ExperimentalTestApi::class)
     private fun saveFixturePreview(scene: String) {
         if (InstrumentationRegistry.getArguments().getString("fixture-preview") != "true") return
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val layer = if (compose.onAllNodesWithTag("question_panel").fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("question_panel") else compose.onRoot()
+        val bitmap = layer.captureToImage().asAndroidBitmap()
         File(context.cacheDir, "chud-fixture-$scene.png").outputStream().use {
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }

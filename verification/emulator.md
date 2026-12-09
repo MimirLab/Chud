@@ -2,6 +2,8 @@
 
 ## Local developer configuration
 
+The0.1.82 workspace-control increment retains the schema8-capable profile and latent creation foundations. It adds no production new-Temporary-Chat control and does not authorize resuming the paused broader task. Use the named synthetic panel/audio tests in [workspace control notes](workspace-controls-0.1.82.md); never run unfiltered instrumentation.
+
 Unreleased development after0.1.81 installs a schema8-capable debug build with the existing version/signing identity and retained profile. [Temporary creation notes](temporary-creation-work.md) distinguish this from published0.1.81. Preserve the current/forward-compatible source when rebuilding; do not install a schema7-only older debug binary over an opened schema8 database, reset data or remove historical operation barriers. No public APK is installed by these development checks.
 
 New creation intents use payload format3 so the earlier schema8 reader refuses them instead of ignoring privacy fields. This does not authorize restoring an earlier binary over the retained profile. Current synthetic request/recovery tests do not create a live temporary chat; no historical seed or Save producer may be rerun.

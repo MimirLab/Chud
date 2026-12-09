@@ -179,6 +179,7 @@ class NativeReplyPointTest {
         compose.waitUntil(8_000) { first.get() != null && workspace.get().thread?.selectedHead == first.get()?.operationId }
         compose.onNodeWithTag("reply_composer").performTextInput("Queued from the native composer")
         compose.onNodeWithTag("queue_message").assertIsEnabled().assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Open activity").performClick()
         try { await("Queued messages · 1") }
         catch (failure: Throwable) {
             throw AssertionError("Queue fixture did not confirm. Saved items=${QueuedPromptStore(context, database).list(account, account).size}\n" +
@@ -199,6 +200,7 @@ class NativeReplyPointTest {
             }
         }
         compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Close Activity").performClick()
         finish.complete(Unit)
         compose.waitUntil(8_000) {
             workspace.get().thread?.visibleMessages()?.any { message -> message.blocks.any { it.displayText == "First task completed" } } == true
@@ -206,6 +208,7 @@ class NativeReplyPointTest {
         compose.onNodeWithTag("native_message_list").performScrollToNode(hasText("First task completed"))
         compose.onNodeWithText("First task completed").assertIsDisplayed()
         assertFalse(second.isCompleted)
+        compose.onNodeWithContentDescription("Open activity").performClick()
         compose.onNodeWithContentDescription("Open queued messages").performClick()
         compose.onNodeWithText("Resume").performClick()
         compose.onNodeWithText("Close").performClick()

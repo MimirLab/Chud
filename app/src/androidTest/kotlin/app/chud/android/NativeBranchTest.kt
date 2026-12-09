@@ -84,14 +84,18 @@ class NativeBranchTest {
     }
     @Test fun leavingTheBranchDraftReturnsToTheOriginalConversationWithoutAnySubmission() {
         val feed = Feed(); show(feed)
-        compose.onNodeWithText("Branch in new chat").performClick(); ready("Discard branch draft")
+        compose.onNodeWithText("Branch in new chat").performClick()
+        compose.waitUntil(7_000) { compose.onAllNodesWithContentDescription("Open activity").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Open activity").performClick(); ready("Discard branch draft")
         compose.onNodeWithText("Discard branch draft").performClick()
         compose.waitUntil(7_000) { compose.runOnUiThread { workspace.thread?.id == origin && workspace.branchDraft == null } }
         assertEquals(0, feed.writes)
     }
     @Test fun theBranchComposerArrowCreatesTheNewChatAndKeepsItsCopiedContext() {
         val feed = Feed(); show(feed)
-        compose.onNodeWithText("Branch in new chat").performClick(); ready("Discard branch draft")
+        compose.onNodeWithText("Branch in new chat").performClick()
+        compose.waitUntil(7_000) { compose.onAllNodesWithContentDescription("Open activity").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Open activity").performClick(); ready("Discard branch draft")
         compose.waitUntil(7_000) { compose.onAllNodes(hasTestTag("reply_composer") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("reply_composer").performTextInput("A native branch follow up")
         compose.onNodeWithContentDescription("Send message").performClick()

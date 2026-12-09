@@ -131,13 +131,16 @@ class NativeSteeringTest {
         compose.onNodeWithTag("reply_composer").performTextInput("Original native task")
         compose.onNodeWithContentDescription("Send message").performClick()
         compose.waitUntil(7_000) { compose.onAllNodes(hasText("Send an instruction to the running task")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Stop response").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("reply_composer").performTextInput("Refine the running task")
+        compose.onNodeWithContentDescription("Stop response").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithContentDescription("Send instruction").performClick()
         compose.waitUntil(7_000) { dispatched.isCompleted }
         compose.onNodeWithTag("reply_composer").performTextReplacement("Keep this later draft")
         assertFalse(finish.isCompleted)
         allowReceipt.complete(Unit)
         compose.waitUntil(7_000) { SqliteTurnJournal(context, "$database.steering").use { it.unfinished(account) == null } }
+        compose.onNodeWithContentDescription("Open activity").performClick()
         compose.waitUntil(7_000) { compose.onAllNodes(hasText("Instruction accepted")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Instruction accepted").assertIsDisplayed()
         compose.onNodeWithTag("reply_composer").assertTextContains("Keep this later draft")
@@ -157,6 +160,7 @@ class NativeSteeringTest {
         compose.onNodeWithText("Instruction details").performClick()
         compose.onNodeWithText("Verified in conversation").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithContentDescription("Close Activity").performClick()
         compose.onNodeWithContentDescription("Reading tools").performClick()
         compose.onNodeWithText("Find in conversation").performClick()
         compose.onNodeWithText("Search text").performTextInput("Previous synthetic prompt")

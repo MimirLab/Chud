@@ -25,7 +25,7 @@ import app.chud.core.TurnState
 import app.chud.core.textWithSources
 
 @Composable
-internal fun NativeTurnStatus(turns: NativeTurnSession, stop: () -> Unit = turns::stop) {
+internal fun NativeTurnStatus(turns: NativeTurnSession, stop: () -> Unit = turns::stop, showDismiss: Boolean = true) {
     val finished = turns.completed?.takeIf { turns.visible() }
     if (!turns.occupied && turns.error == null && finished == null) return
     val request = turns.pending?.request ?: finished?.request
@@ -63,7 +63,7 @@ internal fun NativeTurnStatus(turns: NativeTurnSession, stop: () -> Unit = turns
             }
             if (turns.remoteConversation != null && !turns.visible()) TextButton(onClick = turns::openResponse) { Text("Open chat") }
             if (request != null) TextButton(onClick = { details = true }) { Text(if (turns.isSteering) "Instruction details" else "Request details") }
-            if (!turns.occupied) TextButton(onClick = { turns.dismissError(); turns.dismissCompleted() }) { Text("Dismiss") }
+            if (showDismiss && !turns.occupied) TextButton(onClick = { turns.dismissError(); turns.dismissCompleted() }) { Text("Dismiss") }
         }
     }
     if (details && request != null) AlertDialog(
