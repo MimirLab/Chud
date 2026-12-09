@@ -35,6 +35,39 @@ class SqliteTurnJournalTest {
     }
 
     @Test
+    fun temporaryCreationChoiceSurvivesReadyAndUnknownReopenWithoutAnotherSend() = runBlocking {
+        var sends = 0
+        val provider = object : TurnProvider {
+            override suspend fun transmit(request: TurnRequest): TurnReceipt? { sends++; error("Unknown requests cannot replay") }
+            override suspend fun reconcile(request: TurnRequest): TurnReceipt? = null
+        }
+        for ((index, personalized) in listOf(null, false, true).withIndex()) {
+            val intent = request.copy(operationId = "temporary-creation-$index", configuration = TurnConfiguration("fixture-model", "high", true, null,
+                temporaryChat = app.chud.core.TemporaryChatCreation(personalized)))
+            SqliteTurnJournal(context, databaseName).use { journal -> journal.activate(scope); journal.stage(intent) }
+            SqliteTurnJournal(context, databaseName).use { journal ->
+                assertEquals(intent, journal.read(scope, intent.operationId).request)
+                assertEquals(TurnState.READY, journal.read(scope, intent.operationId).state)
+                assertEquals(3, journal.readableDatabase.rawQuery("SELECT payload_format FROM pending_turn WHERE operation_id=?", arrayOf(intent.operationId)).use {
+                    assertTrue(it.moveToFirst()); it.getInt(0)
+                })
+                journal.writableDatabase.execSQL("UPDATE pending_turn SET payload_format=1 WHERE operation_id=?", arrayOf(intent.operationId))
+                assertTrue(runCatching { journal.read(scope, intent.operationId) }.isFailure)
+                journal.writableDatabase.execSQL("UPDATE pending_turn SET payload_format=3 WHERE operation_id=?", arrayOf(intent.operationId))
+                assertEquals(intent, journal.read(scope, intent.operationId).request)
+                journal.claim(scope, intent.operationId)
+            }
+            SqliteTurnJournal(context, databaseName).use { journal ->
+                val value = ScopedTurnOutbox(scope, journal, provider).send(intent.operationId)
+                assertEquals(TurnState.ACCEPTANCE_UNKNOWN, value.state)
+                assertEquals(intent, value.request)
+                assertNull(journal.claim(scope, intent.operationId))
+            }
+        }
+        assertEquals(0, sends)
+    }
+
+    @Test
     fun newWorkContextRemainsFrozenAcrossClaimAndRestartWithLegacyNullPreserved() {
         val configured = request.copy(configuration = TurnConfiguration("work-model", "high", true, null,
             projectId = "g-p-" + "1".repeat(32), disabledPluginIds = listOf("synthetic-disabled")))

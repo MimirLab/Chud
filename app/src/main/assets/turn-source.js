@@ -2,6 +2,7 @@
     if (location.origin !== "https://chatgpt.com" || !request?.nonce || !request.scope) return false;
     const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
     const composerToolOffers = input => { /*CHUD_COMPOSER_TOOLS*/ throw {code: 415}; };
+    const temporaryChatOptions = input => { /*CHUD_TEMPORARY_CHAT*/ throw {code: 415}; };
     const receive = async event => {
         if (event.data !== request.nonce || event.ports.length !== 1) return;
         window.removeEventListener("message", receive);
@@ -379,6 +380,17 @@
                 }
             } else {
             const config = request.configuration;
+            const newTemporary = config.temporaryChat != null;
+            const creationFailure = () => { throw Object.assign(new Error("Temporary Chat options changed"), {preparationIssue: "temporary_options_changed"}); };
+            if (newTemporary && (typeof config.temporaryChat !== "object" || Array.isArray(config.temporaryChat) ||
+                config.temporaryChat.personalized != null && typeof config.temporaryChat.personalized !== "boolean" ||
+                conversation != null || config.branchTarget != null || regenerating || config.promptEdit != null || config.questionReply != null || steering || config.queued === true)) creationFailure();
+            const verifyTemporaryCreation = async () => {
+                if (!newTemporary) return;
+                const offered = await temporaryChatOptions({runtime: require, scope: clientScope, workspace: identity.accountId,
+                    user: identity.userId, assertCurrent, readDefault: false});
+                if (offered.personalization_available !== (typeof config.temporaryChat.personalized === "boolean")) creationFailure();
+            };
             if (regenerating !== (config.regeneration != null)) throw new Error("Regeneration mode changed");
             let regenerationHints = [], regenerationSearch;
             const verifyRegeneration = async () => {
@@ -512,7 +524,8 @@
                 }
             }
             let origin = config.workMode ? "tpp" : undefined;
-            let temporary = false;
+            let temporary = newTemporary;
+            await verifyTemporaryCreation();
             let editedMessage = null;
             const verifyTemporary = async () => {
                 if (!temporary || !conversation) return;
@@ -679,6 +692,7 @@
             await verifyBranch();
             await verifyRegeneration();
             await verifyTemporary();
+            await verifyTemporaryCreation();
             if (config.queued === true) {
                 const current = await Request.safeGet("/conversation/{conversation_id}", {...options,
                     parameters: {path: {conversation_id: conversation}}});
@@ -715,6 +729,7 @@
             await consume(callbacks => service.startCompletionStream({
                 request: {action: regenerating ? "variant" : "next", model: config.model, thinking_effort: config.effort ?? undefined,
                     history_and_training_disabled: temporary || undefined,
+                    ...(newTemporary && config.temporaryChat.personalized != null ? {temporary_chat_requests_personalization: config.temporaryChat.personalized} : {}),
                     parent_message_id: request.parentMessageId, messages: regenerating ? [] : [message],
                     ...(config.tool != null ? {system_hints: [config.tool]} : {}),
                     ...(regenerating ? {regeneration_source: "try_again", variant_purpose: config.regeneration.variantCount === 1 ? "comparison_implicit" : "none",

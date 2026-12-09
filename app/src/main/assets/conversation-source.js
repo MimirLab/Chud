@@ -1541,38 +1541,12 @@
         if (runtime("Kwur").e()) throw {code: 415};
         return {runtime, Request, sender, scope, assertCurrent};
     };
+    const temporaryChatOptions = input => { /*CHUD_TEMPORARY_CHAT*/ throw {code: 415}; };
     const temporaryChatPersonalization = async session => {
         if (!request.scope) throw {code: -1};
         const client = await providerRuntime(session);
-        const offered = client.runtime("PP3M"), flags = client.runtime("OMIV");
-        const expected = JSON.stringify([session.userId, session.workspace]);
-        for (let attempt = 0; attempt < 25; attempt++) {
-            client.assertCurrent();
-            const key = client.scope.get(offered.f), loading = client.scope.get(flags.i), engine = client.scope.get(flags.g);
-            if (key != null && key !== expected) throw {code: 409};
-            if (key === expected && loading === false && engine != null) {
-                if (typeof engine.getLayer !== "function" || typeof engine.getFeatureGate !== "function") throw {code: 415};
-                const layer = engine.getLayer("2590740961");
-                if (typeof layer?.get !== "function") throw {code: 415};
-                const structure = client.scope.get(client.runtime("SPnB").n)?.accountStructure;
-                const available = ["personal", "workspace"].includes(structure) &&
-                    engine.getFeatureGate("2958953032")?.value === true && layer.get("enabled", false) === true;
-                let personalized = false;
-                if (available) {
-                    // Rebuild the provider's account-scoped persisted default without relying on
-                    // a web component having mounted its reactive personalization controls.
-                    const saved = client.runtime("kpIY").k("chatgpt-temporary-chat-personalization-v1", {});
-                    if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw {code: 415};
-                    const preference = Object.hasOwn(saved, expected) ? saved[expected] : undefined;
-                    if (preference != null && typeof preference !== "boolean") throw {code: 415};
-                    personalized = preference ?? (layer.get("default_personalized", false) === true);
-                }
-                client.assertCurrent();
-                return {personalization_available: available, default_personalized: personalized};
-            }
-            await new Promise(resolve => setTimeout(resolve, 500));
-        }
-        throw {code: 503};
+        return temporaryChatOptions({runtime: client.runtime, scope: client.scope, workspace: session.workspace,
+            user: session.userId, assertCurrent: client.assertCurrent});
     };
     const saveTemporaryChat = async (port, session) => {
         const intent = request.intent, target = intent?.target;

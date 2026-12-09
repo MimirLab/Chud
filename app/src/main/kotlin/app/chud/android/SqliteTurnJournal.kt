@@ -123,7 +123,8 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
             val identity = request.scope.args() + arrayOf(request.operationId, request.parentMessageId)
             val value = JSONObject().put("text", request.text).put("configuration", request.configuration?.json())
             put("payload", turnCipher.seal(value.toString(), identity))
-            put("payload_format", 1)
+            // Older same-schema readers reject this format instead of dropping privacy intent.
+            put("payload_format", if (request.configuration?.temporaryChat != null) temporaryCreationFormat else 1)
             put("state", TurnState.READY.name)
         }
         insertOrThrow("pending_turn", null, record)
@@ -211,13 +212,15 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
             scope.args() + operationId,
         ).use {
             if (!it.moveToFirst()) return@use null
-            check(it.getInt(3) in 0..1) { "Completed request content has been retired." }
+            val format = it.getInt(3)
+            check(format in 0..1 || format == temporaryCreationFormat) { "Request content is retired or its format is unavailable." }
             val parent = it.getString(0)
             val encrypted = readBlobChunks("pending_turn", "payload", turnWhere, scope.args() + operationId)
             val payload = turnCipher.open(encrypted, scope.args() + arrayOf(operationId, parent))
-            val value = if (it.getInt(3) == 1) JSONObject(payload) else null
+            val value = if (format != 0) JSONObject(payload) else null
             val request = TurnRequest(operationId, scope, parent, value?.getString("text") ?: payload,
                 value?.optJSONObject("configuration")?.configuration())
+            check((format == temporaryCreationFormat) == (request.configuration?.temporaryChat != null)) { "Temporary creation requires its privacy-aware record format." }
             val state = TurnState.valueOf(it.getString(1))
             val receipt = when (state) {
                 TurnState.ACKNOWLEDGED -> TurnReceipt.Accepted(operationId, scope, request.parentMessageId, it.getString(2), it.getString(4))
@@ -365,6 +368,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
         .put("steering", steering?.let { JSONObject(it.toJson()) })
         .put("composerParent", composerParent)
         .put("queuedDraftId", queuedDraftId)
+        .put("temporaryChat", temporaryChat?.let { JSONObject().put("personalized", it.personalized) })
         .put("disabledPluginIds", disabledPluginIds?.let(::JSONArray))
         .put("tool", tool?.json())
         .put("branchTarget", branchTarget?.json())
@@ -386,6 +390,8 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
         optJSONObject("branchTarget")?.branchTarget(),
         optJSONObject("regeneration")?.regenerationTarget(),
         composerTool(),
+        optJSONObject("temporaryChat")?.let { value -> app.chud.core.TemporaryChatCreation(
+            if (value.isNull("personalized")) null else (value.get("personalized") as? Boolean ?: error("Invalid temporary-chat choice"))) },
     )
 
     private fun JSONObject.optional(key: String): String? = if (isNull(key)) null else getString(key)
@@ -409,6 +415,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
     private fun TurnScope.args() = arrayOf(conversation.account, conversation.workspace, conversation.conversation, accountGeneration.toString())
 
     private companion object {
+        const val temporaryCreationFormat = 3
         const val scopeWhere = "account = ? AND workspace = ? AND conversation = ? AND generation = ?"
         const val turnWhere = "$scopeWhere AND operation_id = ?"
         val turnCipher = LocalTextCipher("app.chud.android.staged-turn.v1")

@@ -49,6 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+private class TemporaryChatUnconfirmed : RuntimeException()
+private const val TEMPORARY_UNCONFIRMED = "ChatGPT hasn’t confirmed this as a Temporary Chat. Check the response before continuing."
+
 internal class NativeTurnSession(
     private val context: Context,
     private val workspace: NativeWorkspaceState,
@@ -363,7 +366,8 @@ internal class NativeTurnSession(
                 throw cancelled
             } catch (failure: Exception) {
                 failedPreparation = true
-                if (current(account, generation)) error = if ((failure as? ProviderReadFailure)?.code == 416)
+                if (current(account, generation)) error = if (failure is TemporaryChatUnconfirmed) TEMPORARY_UNCONFIRMED
+                else if ((failure as? ProviderReadFailure)?.code == 416)
                     "The reply point changed. Refresh the conversation and review your draft."
                 else if ((failure as? ProviderReadFailure)?.code in setOf(417, 418)) preparationError(failure)
                 else if (steeringOnly && pending == null) preparationError(failure) else if (pending == null)
@@ -383,6 +387,7 @@ internal class NativeTurnSession(
     }
 
     private fun preparationError(failure: Exception): String = when (end?.issue) {
+        "temporary_options_changed" -> "Temporary Chat options changed. Review your selection before sending."
         "temporary_changed" -> "This temporary chat changed. Refresh it before sending."
         "branch_changed" -> "The branch source changed. Refresh the original reply before starting this chat."
         "project_locked" -> "This project is locked in ChatGPT. Choose another project or unlock it before sending."
@@ -475,7 +480,8 @@ internal class NativeTurnSession(
                 storage { it.finish(request.scope, request.operationId) }
                 pending = null
                 messages = emptyList()
-                error = if (end?.issue == "temporary_changed") "This temporary chat changed. Refresh it before sending."
+                error = if (end?.issue == "temporary_options_changed") "Temporary Chat options changed. Review your selection before sending."
+                    else if (end?.issue == "temporary_changed") "This temporary chat changed. Refresh it before sending."
                     else "ChatGPT couldn’t send this request. Your draft is still here."
                 return@coroutineScope
             }
@@ -624,7 +630,8 @@ internal class NativeTurnSession(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                error = if (pending?.state == TurnState.READY) preparationError(failure)
+                error = if (failure is TemporaryChatUnconfirmed) TEMPORARY_UNCONFIRMED
+                    else if (pending?.state == TurnState.READY) preparationError(failure)
                     else "Chud couldn’t check the saved response. Try checking again."
             } finally {
                 if (current(account, generation)) running = false
@@ -649,6 +656,7 @@ internal class NativeTurnSession(
     }
 
     private suspend fun reconcileThread(request: TurnRequest, thread: ProviderThread): Boolean {
+        if (request.configuration?.temporaryChat != null && thread.privacy.temporary != true) throw TemporaryChatUnconfirmed()
         if (!matchesProject(request, thread)) return false
         if (request.configuration?.steering != null) {
             val input = thread.confirmedInstruction(request) ?: return false

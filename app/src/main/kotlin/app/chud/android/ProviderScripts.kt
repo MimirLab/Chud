@@ -4,9 +4,11 @@ import android.content.Context
 
 /** Share wire eligibility between catalogue reads and the final Send preflight. No payload is executable. */
 internal fun Context.providerScript(name: String): String {
-    val source = assets.open(name).bufferedReader().use { it.readText() }
-    val marker = "/*CHUD_COMPOSER_TOOLS*/"
-    if (marker !in source) return source
-    val tools = assets.open("composer-tools.js").bufferedReader().use { it.readText() }
-    return source.replace(marker, "return ($tools)(input);")
+    var source = assets.open(name).bufferedReader().use { it.readText() }
+    for ((marker, asset) in listOf("/*CHUD_COMPOSER_TOOLS*/" to "composer-tools.js", "/*CHUD_TEMPORARY_CHAT*/" to "temporary-chat.js")) {
+        if (marker !in source) continue
+        val helper = assets.open(asset).bufferedReader().use { it.readText() }
+        source = source.replace(marker, "return ($helper)(input);")
+    }
+    return source
 }

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const {readFileSync} = require('node:fs');
 const {webcrypto, createHash} = require('node:crypto');
-const source = readFileSync('app/src/main/assets/conversation-source.js', 'utf8');
+const source = readFileSync('app/src/main/assets/conversation-source.js', 'utf8').replace('/*CHUD_TEMPORARY_CHAT*/', 'return ('+readFileSync('app/src/main/assets/temporary-chat.js', 'utf8')+')(input);');
 const account = '00000000-0000-4000-8000-a00000001021', user = 'synthetic-user';
 const scope = createHash('sha256').update(JSON.stringify([user, account])).digest('hex');
 const accountKey = JSON.stringify([user, account]);

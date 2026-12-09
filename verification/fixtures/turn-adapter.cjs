@@ -4,7 +4,7 @@ const vm = require('node:vm');
 assert.equal(typeof vm.SyntheticModule, 'function', 'Run node --experimental-vm-modules verification/fixtures/turn-adapter.cjs');
 const {webcrypto, createHash} = require('node:crypto');
 const toolsSource = fs.readFileSync('app/src/main/assets/composer-tools.js', 'utf8');
-const source = fs.readFileSync('app/src/main/assets/turn-source.js', 'utf8').replace('/*CHUD_COMPOSER_TOOLS*/','return ('+toolsSource+')(input);');
+const source = fs.readFileSync('app/src/main/assets/turn-source.js', 'utf8').replace('/*CHUD_COMPOSER_TOOLS*/','return ('+toolsSource+')(input);').replace('/*CHUD_TEMPORARY_CHAT*/', 'return ('+fs.readFileSync('app/src/main/assets/temporary-chat.js', 'utf8')+')(input);');
 const scopeHash = createHash('sha256').update(JSON.stringify(['fixture-user', 'fixture-account'])).digest('hex');
 const input = '00000000-0000-4000-8000-a00000001004';
 const parent = '00000000-0000-4000-8000-a00000001020';
@@ -70,6 +70,12 @@ async function run(overrides = {}, mode = 'success') {
     const chain = new Map([[token.id, {token}]]);
     let identityReads = 0;
     const scope = {get(key) {
+        if (key === 'temporary-key') return mode === 'creation-key-missing' || mode === 'creation-cancel' ? null : JSON.stringify(['fixture-user','fixture-account']);
+        if (key === 'flags-loading') return mode === 'creation-flags-loading';
+        if (key === 'flags-engine') return {getLayer: () => ({get: (field, fallback) => field === 'enabled' ? true : fallback}),
+            getFeatureGate: () => ({value: mode !== 'creation-unavailable' && !(mode === 'creation-withdrawn' && events.some(e => e.type === 'ready'))})};
+        if (key === 'account-structure') return {accountStructure: 'personal'};
+        if (mode === 'creation-account-after-permission' && events.some(e => e.type === 'ready') && key === 'account') return 'foreign-account';
         if (key === 'capability') return {isCapable: mode !== 'tool-account-denied' && !(mode === 'tool-capability-changed' && toolReads > 1)};
         if ((key === 'account' || key === 'user') && mode.startsWith('identity-')) {
             identityReads++;
@@ -160,7 +166,7 @@ async function run(overrides = {}, mode = 'success') {
         }
         if (path === '/models') return {default_model_slug: mode==='tool-model-withdrawn-after-permission'&&toolReads>1?'another-model':'fixture-model',
             versions: [{enabled: !(mode==='tool-model-withdrawn-after-permission'&&toolReads>1), slugs: ['fixture-model']}],
-            models: [{slug: 'fixture-model', is_work_mode_model: mode.startsWith('tool') || mode.startsWith('temporary') ? request.configuration.workMode : mode.startsWith('edit-work-') || !mode.startsWith('edit') && mode !== 'regen-chat', thinking_efforts: [{thinking_effort: 'extended'}]}]};
+            models: [{slug: 'fixture-model', is_work_mode_model: mode.startsWith('tool') || mode.startsWith('temporary') || mode.startsWith('creation') ? request.configuration.workMode : mode.startsWith('edit-work-') || !mode.startsWith('edit') && mode !== 'regen-chat', thinking_efforts: [{thinking_effort: 'extended'}]}]};
         if (path === '/settings/user') return {settings: {model_picker_reasoning_effort_visibility: {enabled: ['high']}}};
         if (path === '/conversation/{conversation_id}') {
             graphReads++;
@@ -301,15 +307,17 @@ async function run(overrides = {}, mode = 'success') {
                 content: {...message.content, parts: [...message.content.parts.filter(part => typeof part !== 'string'), prompt]}}};
         }},
         'wVX4': {e:()=>mode!=='context-work-unavailable',f:()=>mode!=='context-chat-unavailable'},
-        'kK7d': {CodexRequest:Request}, 'SPnB': {f: 'account', k: 'user'}, 'Kwur': {Request}};
+        'kK7d': {CodexRequest:Request}, 'SPnB': {f: 'account', k: 'user', n: 'account-structure'},
+        'PP3M': {f:'temporary-key'}, 'OMIV': {i:'flags-loading',g:'flags-engine'},
+        'kpIY': {k: () => { throw new Error('A frozen choice must not reread stored defaults'); }}, 'Kwur': {Request}};
     const requireModule = key => { assert.ok(key in modules); return modules[key]; };
     requireModule.e = async id => { assert.ok([405789, 505159, 425075, 878089].includes(id)); };
     let runtimeReads=0;
     const context = vm.createContext({Map, URL, AbortController, TextEncoder, crypto: webcrypto,
         performance:{getEntriesByType:()=>mode==='runtime-startup'&&++runtimeReads<3?[]:[{name:'https://foreign.example/cdn/633146.abcdef.js'},{name:'https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/633146.abcdef.js'}]},
         setTimeout: (fn, ms) => {
-            if (mode === 'identity-cancel' && ms === 500) queueMicrotask(() => port.onmessage({data:'X'}));
-            const timer = setTimeout(fn, mode.startsWith('identity-') && ms === 500 ? 0 : ms); timer.unref(); return timer;
+            if ((mode === 'identity-cancel' || mode === 'creation-cancel') && ms === 500) queueMicrotask(() => port.onmessage({data:'X'}));
+            const timer = setTimeout(fn, (mode.startsWith('identity-') || mode.startsWith('creation')) && ms === 500 ? 0 : ms); timer.unref(); return timer;
         },
         setInterval: (fn, ms) => { const timer = setInterval(fn, ms); timer.unref(); return timer; }, clearInterval,
         location: {origin: 'https://chatgpt.com'},
@@ -335,6 +343,27 @@ async function run(overrides = {}, mode = 'success') {
 }
 
 (async () => {
+    let creationCases = 0;
+    const creationConfig = {model:'fixture-model',effort:'extended',workMode:true,conversationId:null,files:[]};
+    for (const workMode of [false,true]) for (const personalized of [false,true]) {
+        const r=await run({configuration:{...creationConfig,workMode,temporaryChat:{personalized}}},'creation');creationCases++;
+        assert.equal(r.calls,1);assert.equal(r.sent.history_and_training_disabled,true);
+        assert.equal(r.sent.temporary_chat_requests_personalization,personalized);
+        assert.equal(r.rememberedTemporary,true);assert.equal(r.retained,false);
+        assert.equal(r.sent.conversation_id,undefined);
+    }
+    const unavailableCreation=await run({configuration:{...creationConfig,temporaryChat:{}}},'creation-unavailable');creationCases++;
+    assert.equal(unavailableCreation.calls,1);assert.equal(unavailableCreation.sent.history_and_training_disabled,true);
+    assert.equal(Object.hasOwn(unavailableCreation.sent,'temporary_chat_requests_personalization'),false);
+    for (const mode of ['creation-withdrawn','creation-account-after-permission','creation-key-missing','creation-flags-loading','creation-cancel']) {
+        const r=await run({configuration:{...creationConfig,temporaryChat:{personalized:false}}},mode);creationCases++;
+        assert.equal(r.calls,0,mode);assert.equal(r.events.some(e=>e.type==='dispatch'),false,mode);
+        if(mode!=='creation-cancel') assert.equal(r.events.at(-1)?.dispatched,false,mode);
+    }
+    for (const changes of [{conversationId:conversation},{temporaryChat:{personalized:'false'}},{temporaryChat:[]},{temporaryChat:{}}]) {
+        const r=await run({configuration:{...creationConfig,temporaryChat:{personalized:false},...changes}},'creation');creationCases++;
+        assert.equal(r.calls,0);assert.equal(r.events.at(-1).issue,'temporary_options_changed');
+    }
     const temporary=await run({},'temporary');
     assert.equal(temporary.calls,1);
     assert.equal(temporary.sent.history_and_training_disabled,true,'A temporary follow-up must retain the provider history/training policy');
@@ -641,5 +670,5 @@ async function run(overrides = {}, mode = 'success') {
         const r=await run({configuration:{model:'fixture-model',effort:'extended',workMode:true,conversationId:conversation,files:[],tool:'picture_v2'}},mode);
         assert.equal(r.calls,0,mode);assert.equal(r.events.at(-1).dispatched,false);toolCases++;
     }
-    process.stdout.write(`Turn adapter fixtures passed (${96+regenCases+writingCases+toolCases} cases).\n`);
+    process.stdout.write(`Turn adapter fixtures passed (${96+regenCases+writingCases+toolCases+creationCases} cases).\n`);
 })().catch(error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });

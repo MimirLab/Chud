@@ -74,6 +74,7 @@ internal class LiveTurnTransport(private val context: Context) {
                 .put("promptEdit", configuration.promptEdit?.let { JSONObject(it.toJson()) })
                 .put("steering", configuration.steering?.let { JSONObject(it.toJson()) })
                 .put("queued", configuration.queuedDraftId != null)
+                .put("temporaryChat", configuration.temporaryChat?.let { JSONObject().put("personalized", it.personalized) })
                 .put("files", JSONArray(configuration.files.map { file ->
                     JSONObject().put("fileId", file.fileId).put("libraryId", file.libraryId).put("name", file.name).put("mime", file.mime)
                 })))

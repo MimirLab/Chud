@@ -27,6 +27,7 @@ data class TurnConfiguration(
     val branchTarget: BranchTarget? = null,
     val regeneration: RegenerationTarget? = null,
     val tool: ComposerToolChoice? = null,
+    val temporaryChat: TemporaryChatCreation? = null,
 )
 
 data class TurnRequest(
@@ -38,6 +39,10 @@ data class TurnRequest(
 ) {
     init {
         require(operationId.isNotBlank() && parentMessageId.isNotBlank())
+        configuration?.temporaryChat?.let {
+            require(configuration.conversationId == null && configuration.branchTarget == null && configuration.regeneration == null &&
+                configuration.promptEdit == null && configuration.steering == null && configuration.questionReply == null && configuration.queuedDraftId == null)
+        }
         require(if (configuration?.regeneration == null) text.isNotBlank() else text.isEmpty())
         configuration?.regeneration?.let { target ->
             require(configuration.conversationId == target.source.reply.conversation && scope.conversation.conversation == configuration.conversationId)
