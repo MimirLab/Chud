@@ -35,6 +35,7 @@ Chud wraps your own signed-in ChatGPT session in a native Android workspace, wit
 - **Watch da work.** Follow streamed thinking summaries, tool activity and supported nested agent updates in their own native tree. Inspect the task and available result while keeping your parent draft ready.
 - **Listen while you build.** Play ChatGPT’s own Read Aloud audio through a persistent deck with buffering, seeking, ±15-second skips, speed control up to 3× and an audio queue.
 - **Keep your place.** Branch drafts, expand long prompts, queue follow-ups and recover uncertain sends through explicit delivery checks.
+- **See wot went out.** Request details shows the submitted prompt, model, effort, files, delivery state and useful timing. Read the text received during the request in the same native view.
 - **Bring da loot.** Browse reply image galleries, zoom into diagrams, read native tables and equations, and save generated files through Android’s document picker.
 - **Tables stay where ya put ’em.** Choose Table or Rows for each table. Chud remembers your choice, with an app default in Appearance settings.
 - **Read da old blueprints.** Open supported legacy Canvas documents in a native read-only reader, with Refresh, Copy and Download.
@@ -69,6 +70,7 @@ The [user guide](docs/using-chud.md) explains the available controls and their c
 <p align="center">
 <img src="docs/screenshots/table-settings.png" width="35%" alt="Native Appearance settings with Automatic, Table and Rows defaults and reset controls" />
 <img src="docs/screenshots/canvas.png" width="35%" alt="Native read-only legacy Canvas document with Copy, Refresh and Download controls" />
+<img src="docs/screenshots/request-details.png" width="25%" alt="Native Request details with readable model, effort, delivery state and submitted text" />
 </p>
 
 Screenshots use synthetic demonstration data. Model offers and account values come from the signed-in account.

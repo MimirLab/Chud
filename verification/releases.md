@@ -42,6 +42,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Readable request delivery and temporary follow-ups — v0.1.80
+
+VersionCode81 adds native Request details with readable prompt, model/effort, filenames, delivery verification and useful elapsed milestones. Received text replaces raw payload/ID inspection while required source and uncertain-operation records remain internal. Existing temporary follow-ups carry the first-party history flag and recheck the exact temporary source before dispatch. This is not a complete new Temporary Chat feature. The original signer and permanent Obtainium source remain. [Release evidence and remaining qualifications](request-delivery-0.1.80.md) separate controlled tests from authenticated temporary and phone results.
+
 ## Table layouts, provider startup and legacy Canvas — v0.1.79
 
 The0.1.79 update (code80) remembers each table's view and adds Automatic/Table/Rows defaults in Appearance. Provider preparation waits for hydrated identity before scope comparison and service creation, preserving the unknown-operation guard. Supported legacy Canvas cards open native read-only reading/Copy/export. The README/guide include reviewed synthetic settings and document captures. The original signer and permanent Obtainium source remain. [Verification and remaining qualifications](native-layout-startup-0.1.79.md) separate the controlled hydration counterexample, one emulator first Send and narrow Canvas route availability from phone and nonempty live Canvas proof.

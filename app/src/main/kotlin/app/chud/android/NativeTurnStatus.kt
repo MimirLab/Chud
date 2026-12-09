@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.chud.core.TurnState
+import app.chud.core.textWithSources
 
 @Composable
 internal fun NativeTurnStatus(turns: NativeTurnSession, stop: () -> Unit = turns::stop) {
@@ -61,59 +62,51 @@ internal fun NativeTurnStatus(turns: NativeTurnSession, stop: () -> Unit = turns
                 TextButton(onClick = turns::cancelUnsent) { Text("Cancel unsent message") }
             }
             if (turns.remoteConversation != null && !turns.visible()) TextButton(onClick = turns::openResponse) { Text("Open chat") }
-            if (request != null) TextButton(onClick = { details = true }) { Text(if (turns.isSteering) "Instruction details" else "Transmission details") }
+            if (request != null) TextButton(onClick = { details = true }) { Text(if (turns.isSteering) "Instruction details" else "Request details") }
             if (!turns.occupied) TextButton(onClick = { turns.dismissError(); turns.dismissCompleted() }) { Text("Dismiss") }
         }
     }
     if (details && request != null) AlertDialog(
         onDismissRequest = { details = false },
-        title = { Text(if (turns.isSteering) "Instruction details" else "Transmission details") },
+        title = { Text(if (turns.isSteering) "Instruction details" else "Request details") },
         text = {
             SelectionContainer {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val message = turns.messages.firstOrNull { it.id == inspected && it.id in turns.providerMessageIds }
+                        ?.takeUnless { it.isHidden || it.isOptimistic }
                     if (message != null) {
-                        TextButton(onClick = { inspected = null }) { Text("Back to transmission") }
-                        Detail("Provider message ID", message.sourceMessageId)
-                        Detail("Author", message.authorRole)
-                        for ((index, block) in message.blocks.withIndex()) {
-                            Detail("Block ${index + 1} received content", block.originalPayload)
-                            Detail("Native block type", block.kind)
-                            block.displayText?.let { Detail("Native text", it) }
-                            block.image?.let { Detail("Image reference", it.assetPointer) }
-                        }
+                        TextButton(onClick = { inspected = null }) { Text("Back to request") }
+                        Detail(if (message.authorRole == "user") "Sent text" else "Received text", message.textWithSources())
                     } else {
-                        Detail("Requested model", request.configuration?.model ?: "Unreported")
+                        val model = turns.requestedModel(request)
+                        Detail("Requested model", model?.title ?: request.configuration?.model ?: "Unreported")
                         Detail("Submitted text", request.text)
-                        Detail("Requested effort", request.configuration?.effort ?: "Model default")
-                        Detail("Outbox state", (turns.pending ?: finished)?.state?.name?.lowercase()?.replace('_', ' ') ?: "Unreported")
-                        Detail("Dispatch event", if (turns.dispatchObserved) "Observed" else "Unobserved")
+                        Detail("Requested effort", model?.effort(request.configuration?.effort)?.label ?: request.configuration?.effort ?: "Model default")
+                        Detail("Delivery", when {
+                            finished != null -> if (turns.isSteering) "Instruction accepted" else "Reply confirmed"
+                            turns.inputVerified -> "Received by ChatGPT"
+                            turns.pending?.state == TurnState.READY -> "Not sent"
+                            turns.dispatchObserved -> "Sent; checking the response"
+                            else -> "Unconfirmed; check the response before sending again"
+                        })
                         Detail("Saved input", if (turns.inputVerified) "Verified in conversation" else "Awaiting verification")
                         if (!turns.isSteering) Detail("Saved reply", if (finished != null) "Verified in conversation" else "Awaiting verification")
-                        else request.configuration?.steering?.let { target ->
-                            Detail("Instruction target", target.asyncTaskId)
-                            Detail("Task source message", target.sourceMessage)
-                            target.identity.turn?.let { Detail("Provider task ID", it) }
+                        else {
                             Detail("Instruction state", if (finished != null) "Accepted in conversation; the task continues independently" else "Awaiting saved-input verification")
                         }
-                        Detail("Stream ending", turns.end?.reason ?: "Unreported")
-                        Detail("Bridge message updates", turns.messageUpdates.toString())
-                        if (turns.timings.isNotEmpty()) {
-                            Detail("Client elapsed times", turns.timings.entries.joinToString("\n") { "${it.key} · ${it.value} ms" })
-                        }
-                        turns.end?.status?.takeIf { it != 0 }?.let { Detail("Provider status", it.toString()) }
-                        Detail("Message ID", request.operationId)
-                        Detail("Requested reply parent", request.parentMessageId)
-                        ((turns.pending ?: finished)?.receipt as? app.chud.core.TurnReceipt.Accepted)?.observedParentMessageId?.let {
-                            Detail("Parent verified at acceptance", it)
-                        }
-                        Detail("Conversation ID", turns.remoteConversation ?: request.configuration?.conversationId ?: "Awaiting provider")
+                        val timing = listOf("Bridge ready" to "Connection ready", "First activity" to "First activity",
+                            "First visible reply" to "First reply", "Saved input verified" to "Input confirmed",
+                            "Saved reply verified" to "Reply confirmed", "Saved instruction verified" to "Instruction accepted")
+                            .mapNotNull { (key, label) -> turns.timings[key]?.let { "$label · ${deliveryElapsed(it)}" } }
+                        if (timing.isNotEmpty()) Detail("Time since Send on this device", timing.joinToString("\n"))
+                        turns.error?.let { Detail("Status", it) }
                         for (file in request.configuration?.files.orEmpty()) {
-                            Detail(file.name, "${file.mime}\nFile ${file.fileId}\nLibrary ${file.libraryId}")
+                            Detail("Attached file", file.name)
                         }
-                        for (item in turns.messages.filter { it.id in turns.providerMessageIds }) {
+                        for (item in turns.messages.filter { !it.isHidden && !it.isOptimistic && it.id in turns.providerMessageIds &&
+                            it.blocks.any { block -> !block.displayText.isNullOrBlank() } }) {
                             TextButton(onClick = { inspected = item.id }) {
-                                Text("Inspect ${item.authorRole} message")
+                                Text(if (item.authorRole == "user") "Read sent message" else "Read ChatGPT message")
                             }
                         }
                     }
@@ -123,6 +116,10 @@ internal fun NativeTurnStatus(turns: NativeTurnSession, stop: () -> Unit = turns
         confirmButton = { TextButton(onClick = { details = false }) { Text("Close") } },
     )
 }
+
+private fun deliveryElapsed(milliseconds: Long): String = if (milliseconds < 60_000)
+    String.format(java.util.Locale.getDefault(), "%.1f s", milliseconds / 1000.0)
+else "${milliseconds / 60_000} min ${milliseconds / 1000 % 60} s"
 
 @Composable
 private fun Detail(label: String, value: String) {

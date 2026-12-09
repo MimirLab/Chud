@@ -116,6 +116,10 @@ internal class NativeTurnSession(
 
     val occupied: Boolean get() = running || pending != null
 
+    fun requestedModel(request: TurnRequest): app.chud.core.provider.ProviderModel? =
+        if (request.scope.conversation.workspace != workspace.accountScope) null
+        else workspace.modelCatalogue?.models?.firstOrNull { it.id == request.configuration?.model }
+
     fun canAnswerQuestion(reply: app.chud.core.AsyncQuestionRequest): Boolean = !occupied ||
         (!running && pending?.request?.scope?.conversation?.workspace == workspace.accountScope &&
             pending?.state == TurnState.READY && pending?.request?.configuration?.questionReply?.request?.let {
@@ -379,6 +383,7 @@ internal class NativeTurnSession(
     }
 
     private fun preparationError(failure: Exception): String = when (end?.issue) {
+        "temporary_changed" -> "This temporary chat changed. Refresh it before sending."
         "branch_changed" -> "The branch source changed. Refresh the original reply before starting this chat."
         "project_locked" -> "This project is locked in ChatGPT. Choose another project or unlock it before sending."
         "project_invalid", "project_unavailable", "project_changed" -> "The selected project is unavailable. Review the new-chat project before sending."
@@ -470,7 +475,8 @@ internal class NativeTurnSession(
                 storage { it.finish(request.scope, request.operationId) }
                 pending = null
                 messages = emptyList()
-                error = "ChatGPT couldn’t send this request. Your draft is still here."
+                error = if (end?.issue == "temporary_changed") "This temporary chat changed. Refresh it before sending."
+                    else "ChatGPT couldn’t send this request. Your draft is still here."
                 return@coroutineScope
             }
             for (attempt in 0..4) {

@@ -11,8 +11,8 @@ android {
         applicationId = "app.chud.android"
         minSdk = 34
         targetSdk = 36
-        versionCode = 80
-        versionName = "0.1.79"
+        versionCode = 81
+        versionName = "0.1.80"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

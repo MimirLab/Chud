@@ -35,6 +35,10 @@ The turn transport receives acknowledged provider events through a bounded nativ
 
 Preparation also distinguishes a mounted provider scope from hydrated account identity. Bounded, cancellable identity waiting precedes the exact workspace comparison and completion-service construction. It does not retry an operation or grant permission earlier. The owner-reported first-attempt failure, controlled counterexample and one guarded first-Send result remain separately scoped in [first-Send evidence](verification/first-send-work.md).
 
+Existing temporary-conversation requests carry the first-party history/training flag in follow-ups, Retry variants and steering. A temporary source is requalified after permission before dispatch; conversion, denial, changed identity or a missing reply parent refuses that attempt while preserving the draft. This does not implement a complete new Temporary Chat flow or settle its other-store retention policies. See [temporary conversation work](verification/temporary-chat-work.md).
+
+Request details presents readable configuration, prompt/files, delivery/confirmation and selected client elapsed milestones. Received-message inspection uses readable text; raw protocol payloads, identifiers and bridge counters remain internal. The same required source and uncertain-operation records continue to protect exact operations. See [presentation and evidence](verification/request-details-work.md).
+
 ## Individual conversation deletion
 
 The native reader, History long-press and archived list share one deletion controller. It uses the dedicated provider DELETE resource, independently identified in the pinned SDK and current public first-party client, rather than the old visibility PATCH or bulk-delete protocol. The ordinary session and existing bounded runtime lookup supply current file-cleanup availability and the provider Request helper. The user chooses associated upload/generated-file cleanup only when offered. Provider URLs, credentials and runtime flags stay inside the nonvisual transport.

@@ -192,7 +192,7 @@ internal class LiveTurnTransport(private val context: Context) {
                             ports[0].postMessage(WebMessage("A"))
                             val issue = event.optString("issue").takeIf { it in setOf("regeneration_changed", "branch_changed", "edit_scope", "edit_head", "edit_source", "edit_revision",
                                 "edit_kind", "edit_hints", "edit_constructor", "edit_attachments", "edit_active", "steer_target", "steer_inactive", "steer_scope",
-                                "queue_scope", "queue_head", "queue_active") }
+                                "queue_scope", "queue_head", "queue_active", "temporary_changed") }
                             return@withContext TurnStreamEnd(event.getBoolean("dispatched"), event.getString("reason"), event.optInt("status"), issue)
                         }
                         else -> throw ProviderReadFailure(-2)

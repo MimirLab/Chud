@@ -75,7 +75,7 @@ Agent activity inspection includes explicit task instructions when reported. **O
 
 When ChatGPT supplies a readable version of an interactive reply, Chud renders its Markdown, tables, citations and file links natively. Widget programs stay outside the rendered conversation. Interactive controls and Canvas documents still need their own native integrations.
 
-**Transmission details** shows the submitted configuration, confirmation state, identifiers, and client timing. Inspect a received message to compare its source content with native text and block types. This inspector holds the latest visible snapshots in memory.
+**Request details** shows the submitted prompt, requested model/effort, attached filenames and delivery confirmation. Client timing is measured from Send on this device. **Read sent message** and **Read ChatGPT message** show readable text received during that request; the conversation remains the place for its current rich reply and files. Uncertain delivery keeps its response checks. Instruction details similarly distinguishes sending from accepted instructions while the original task continues.
 
 Open **Reply details** from the menu under an assistant reply to inspect its ChatGPT-reported model and thinking effort. The panel also shows the requested model and conversation default when ChatGPT returns those values.
 

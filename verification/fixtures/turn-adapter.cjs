@@ -35,6 +35,7 @@ async function run(overrides = {}, mode = 'success') {
     let releases = 0;
     let retained = false;
     let rememberedPrompt;
+    let rememberedTemporary;
     let selectedTopic;
     const topicListeners = {};
     let sent;
@@ -75,6 +76,7 @@ async function run(overrides = {}, mode = 'success') {
             if (mode === 'identity-missing' || mode === 'identity-cancel' || identityReads <= 2) return undefined;
             if (mode === 'identity-foreign') return 'foreign-identity';
         }
+        if (mode === 'temporary-account-after-permission' && graphReads > 1 && key === 'account') return 'foreign-account';
         return key === 'account' ? 'fixture-account' : key === 'user' ? 'fixture-user' : service;
     }};
     let streamOptions;
@@ -158,10 +160,17 @@ async function run(overrides = {}, mode = 'success') {
         }
         if (path === '/models') return {default_model_slug: mode==='tool-model-withdrawn-after-permission'&&toolReads>1?'another-model':'fixture-model',
             versions: [{enabled: !(mode==='tool-model-withdrawn-after-permission'&&toolReads>1), slugs: ['fixture-model']}],
-            models: [{slug: 'fixture-model', is_work_mode_model: mode.startsWith('tool') ? request.configuration.workMode : mode.startsWith('edit-work-') || !mode.startsWith('edit') && mode !== 'regen-chat', thinking_efforts: [{thinking_effort: 'extended'}]}]};
+            models: [{slug: 'fixture-model', is_work_mode_model: mode.startsWith('tool') || mode.startsWith('temporary') ? request.configuration.workMode : mode.startsWith('edit-work-') || !mode.startsWith('edit') && mode !== 'regen-chat', thinking_efforts: [{thinking_effort: 'extended'}]}]};
         if (path === '/settings/user') return {settings: {model_picker_reasoning_effort_visibility: {enabled: ['high']}}};
         if (path === '/conversation/{conversation_id}') {
             graphReads++;
+            if (mode.startsWith('temporary')) {
+                if (mode === 'temporary-denied-after-permission' && graphReads > 1) throw {status:403};
+                return {conversation_id:mode==='temporary-foreign-after-permission'&&graphReads>1?'foreign':conversation,
+                    is_temporary_chat:!(mode==='temporary-saved-after-permission'&&graphReads>1),
+                    is_archived:mode==='temporary-archived-after-permission'&&graphReads>1,
+                    mapping:mode==='temporary-parent-removed-after-permission'&&graphReads>1?{}:{[parent]:{}},conversation_origin:request.configuration.workMode?'tpp':undefined};
+            }
             if (mode.startsWith('tool')) return {conversation_id:conversation,gizmo_id:request.configuration.projectId??null,is_temporary_chat:mode==='tool-temporary-denied',mapping:{[parent]:{}}};
             if (mode.startsWith('regen')) {
                 const target = request.configuration.regeneration, reply = target.source.reply;
@@ -172,6 +181,7 @@ async function run(overrides = {}, mode = 'success') {
                 if (mode==='regen-hidden') source.metadata.is_visually_hidden_from_conversation=true;
                 if (mode==='regen-system') prompt.metadata.is_user_system_message=true;
                 return {conversation_id:mode==='regen-conversation'?'foreign':conversation,conversation_origin:mode==='regen-chat'?undefined:'tpp',gizmo_id:mode==='regen-project'?'g-p-'+'2'.repeat(32):null,
+                    is_temporary_chat:mode==='regen-temporary',
                     mapping:{root:{parent:null},[parent]:{parent:'root',children:mode==='regen-count'?[workNode,'extra']:[workNode],message:prompt},[workNode]:{parent:mode==='regen-ancestry'?'missing':parent,message:source}}};
             }
 
@@ -192,7 +202,7 @@ async function run(overrides = {}, mode = 'success') {
                     ...(identity.working != null ? {working_turn_id: identity.working} : {}),
                     ...(identity.chime === 3 ? {turn_id: mode === 'steer-target' ? 'changed-task' : identity.turn} : {})};
                 if (mode === 'steer-optimistic') metadata.codex_optimistic_steering_user = true;
-                const graph = {conversation_origin: 'tpp', current_node: parent, mapping: {
+                const graph = {conversation_id:conversation,is_temporary_chat:mode==='steer-temporary',conversation_origin: 'tpp', current_node: parent, mapping: {
                     [workNode]: {parent: null, message: {id: workNode, author: {role: 'user'}, metadata}},
                     [parent]: {parent: workNode, message: {id: parent, author: {role: 'assistant'}, channel: 'analysis'}}}};
                 if (mode === 'steer-assistant-source') {
@@ -266,7 +276,7 @@ async function run(overrides = {}, mode = 'success') {
             return {chimeVersion: metadata.chime_version, asyncTaskId: mode === 'steer-helper' ? 'changed-kind' : metadata.chime_version === 2 ? 'pro' : 'thinking',
                 targetTurnId: metadata.chime_version === 3 ? metadata.turn_id : undefined, turnExchangeId: metadata.turn_exchange_id ?? null};
         }},
-        'PHCh': {b: (_, prompt) => { rememberedPrompt=prompt; return value => { assert.equal(value.resumeToken, 'SYNTHETIC_PRIVATE_RESUME_TOKEN'); retained = true; }; }, c: () => mode === 'follow-token' ? {token: 'SYNTHETIC_PRIVATE_RESUME_TOKEN'} : undefined},
+        'PHCh': {b: (_, prompt, temporary) => { rememberedPrompt=prompt; rememberedTemporary=temporary; return temporary?undefined:value => { assert.equal(value.resumeToken, 'SYNTHETIC_PRIVATE_RESUME_TOKEN'); retained = true; }; }, c: () => mode === 'follow-token' ? {token: 'SYNTHETIC_PRIVATE_RESUME_TOKEN'} : undefined},
         'ahSm': {a: value => value.options?.find(option => option.type === 'subscribe_ws_topic')?.topic_id},
         'BCjz': {d: name => ({
             onMessage(callback) { topicListeners[name] = callback; return () => { releases++; }; },
@@ -321,10 +331,19 @@ async function run(overrides = {}, mode = 'success') {
     const timer = setTimeout(() => { throw new Error('Fixture bridge did not close'); }, 3000);
     await closed;
     clearTimeout(timer);
-    return {events, calls, steers, resumes, stops, sent, retained, selectedTopic, releases, rememberedPrompt};
+    return {events, calls, steers, resumes, stops, sent, retained, selectedTopic, releases, rememberedPrompt, rememberedTemporary};
 }
 
 (async () => {
+    const temporary=await run({},'temporary');
+    assert.equal(temporary.calls,1);
+    assert.equal(temporary.sent.history_and_training_disabled,true,'A temporary follow-up must retain the provider history/training policy');
+    assert.equal(temporary.rememberedTemporary,true);assert.equal(temporary.retained,false);
+    const temporaryChat=await run({configuration:{model:'fixture-model',effort:'extended',workMode:false,conversationId:conversation,files:[]}},'temporary');
+    assert.equal(temporaryChat.calls,1);assert.equal(temporaryChat.sent.history_and_training_disabled,true);
+    for(const mode of ['temporary-saved-after-permission','temporary-foreign-after-permission','temporary-parent-removed-after-permission','temporary-denied-after-permission','temporary-archived-after-permission','temporary-account-after-permission']){
+        const r=await run({},mode);assert.equal(r.calls,0,mode);assert.equal(r.events.at(-1).dispatched,false,mode);
+    }
     const hydrated = await run({}, 'identity-pending');
     assert.equal(hydrated.calls, 1, 'A mounted provider scope must finish hydrating before the first Send is rejected');
     assert.equal(hydrated.events.filter(e=>e.type==='ready').length,1);
@@ -334,6 +353,7 @@ async function run(overrides = {}, mode = 'success') {
     for(const mode of ['runtime-resource','runtime-startup']){const r=await run({},mode);assert.equal(r.calls,1);assert.equal(r.events.at(-1).reason,'done');}
     const successful = await run();
     assert.equal(successful.calls, 1);
+    assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(successful.sent)),'history_and_training_disabled'),false);
     assert.equal(successful.sent.model, 'fixture-model');
     assert.equal(successful.sent.thinking_effort, 'extended');
     assert.equal(successful.sent.parent_message_id, parent);
@@ -459,6 +479,8 @@ async function run(overrides = {}, mode = 'success') {
     const steeringOverride = {configuration: {...successful.sent, model: 'fixture-model', effort: 'extended', workMode: true,
         conversationId: conversation, files: [], steering: {conversation, anchor: parent, sourceNode: workNode, sourceMessage: workNode,
             identity: {chime: 3, turn: 'task', exchange: 'exchange'}}}};
+    const temporarySteer=await run(steeringOverride,'steer-temporary');
+    assert.equal(temporarySteer.steers,1);assert.equal(temporarySteer.calls,0);assert.equal(temporarySteer.sent.history_and_training_disabled,true);
     for (const chime of [1, 2, 3]) {
         const active = await run({configuration: {...steeringOverride.configuration, steering: {...steeringOverride.configuration.steering,
             identity: {chime, ...(chime === 3 ? {turn: 'task'} : {}), exchange: 'exchange'}}}}, 'steer-success');
@@ -576,6 +598,9 @@ async function run(overrides = {}, mode = 'success') {
     const regenTarget={source:{reply:{conversation,head:workNode,node:workNode,message:'selected-source',project:null,snapshot:JSON.stringify(regenSource)}},promptNode:parent,promptMessage:parent,promptSource:JSON.stringify(regenPrompt),existingMessages:['root',parent,'selected-source'],variantCount:1};
     const regenOverride={mode:'regenerate',text:'',configuration:{model:'fixture-model',effort:'extended',workMode:true,conversationId:conversation,files:[],regeneration:regenTarget}};
     let regenCases=0;
+    const temporaryRegeneration=await run(regenOverride,'regen-temporary');regenCases++;
+    assert.equal(temporaryRegeneration.calls,1);assert.equal(temporaryRegeneration.sent.history_and_training_disabled,true);
+    assert.equal(temporaryRegeneration.rememberedTemporary,true);assert.equal(temporaryRegeneration.retained,false);
     for(const mode of ['regen-work','regen-chat']) {
         const r=await run({...regenOverride,configuration:{...regenOverride.configuration,workMode:mode!=='regen-chat'}},mode);regenCases++;
         assert.equal(r.calls,1,JSON.stringify(r.events));assert.equal(r.sent.action,'variant');assert.equal(r.sent.regeneration_source,'try_again');assert.equal(r.sent.parent_message_id,parent);
@@ -616,5 +641,5 @@ async function run(overrides = {}, mode = 'success') {
         const r=await run({configuration:{model:'fixture-model',effort:'extended',workMode:true,conversationId:conversation,files:[],tool:'picture_v2'}},mode);
         assert.equal(r.calls,0,mode);assert.equal(r.events.at(-1).dispatched,false);toolCases++;
     }
-    process.stdout.write(`Turn adapter fixtures passed (${87+regenCases+writingCases+toolCases} cases).\n`);
+    process.stdout.write(`Turn adapter fixtures passed (${96+regenCases+writingCases+toolCases} cases).\n`);
 })().catch(error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });

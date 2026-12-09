@@ -514,6 +514,15 @@
             let origin = config.workMode ? "tpp" : undefined;
             let temporary = false;
             let editedMessage = null;
+            const verifyTemporary = async () => {
+                if (!temporary || !conversation) return;
+                const fresh = await Request.safeGet("/conversation/{conversation_id}", {...options,
+                    parameters: {path: {conversation_id: conversation}}});
+                assertCurrent();
+                if ((fresh.conversation_id ?? fresh.id) !== conversation || fresh.is_temporary_chat !== true ||
+                    fresh.is_archived === true || !fresh.mapping?.[request.parentMessageId])
+                    throw Object.assign(new Error("Temporary chat changed"), {preparationIssue: "temporary_changed"});
+            };
             const verifyComposerTool = async (knownCatalogue = null) => {
                 if (config.tool == null) return;
                 const fail = () => { throw Object.assign(new Error("Tool unavailable"), {preparationIssue: "tool_unavailable"}); };
@@ -669,6 +678,7 @@
             await verifyNewChatContext();
             await verifyBranch();
             await verifyRegeneration();
+            await verifyTemporary();
             if (config.queued === true) {
                 const current = await Request.safeGet("/conversation/{conversation_id}", {...options,
                     parameters: {path: {conversation_id: conversation}}});
@@ -689,6 +699,7 @@
                     ...(target.identity.chime === 3 ? {turn_id: target.identity.turn} : {}),
                     ...(target.identity.exchange != null ? {turn_exchange_id: target.identity.exchange} : {})};
                 await service.steerCompletion({action: "next", model: config.model, thinking_effort: config.effort ?? undefined,
+                    history_and_training_disabled: temporary || undefined,
                     parent_message_id: request.parentMessageId, messages: [message], conversation_id: conversation,
                     conversation_origin: origin, async_task_id: target.identity.chime === 2 ? "pro" : "thinking",
                     conversation_mode: config.projectId ? {kind: "gizmo_interaction", gizmo_id: config.projectId} : {kind: "primary_assistant"},
@@ -703,6 +714,7 @@
             const remember = require("PHCh").b(clientScope, regenerating ? config.regeneration.promptMessage : request.operationId, temporary);
             await consume(callbacks => service.startCompletionStream({
                 request: {action: regenerating ? "variant" : "next", model: config.model, thinking_effort: config.effort ?? undefined,
+                    history_and_training_disabled: temporary || undefined,
                     parent_message_id: request.parentMessageId, messages: regenerating ? [] : [message],
                     ...(config.tool != null ? {system_hints: [config.tool]} : {}),
                     ...(regenerating ? {regeneration_source: "try_again", variant_purpose: config.regeneration.variantCount === 1 ? "comparison_implicit" : "none",
