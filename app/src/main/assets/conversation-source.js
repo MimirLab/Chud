@@ -640,6 +640,77 @@
         return texts;
     };
 
+    // A Canvas receipt identifies its resource; hidden call bodies never become ordinary reply text.
+    const qualifyCanvas = async (session, signal) => {
+        const {id, head, node, message, callNode, callMessage, document, sourceDigest, known} = request;
+        if (!request.scope || request.shared === true || request.post != null || !uuid.test(id) ||
+            ![head, node, message, callNode, callMessage, document].every(fileNodeId) || !/^[a-f0-9]{64}$/.test(sourceDigest) ||
+            known != null && (typeof known !== "string" || !/^[a-f0-9]{64}$/.test(known))) throw {code: -1};
+        const thread = await json("/backend-api/conversation/" + id, session.headers, signal);
+        if ((thread.conversation_id ?? thread.id) !== id) throw {code: 409};
+        const graph = thread.mapping ?? {}, seen = new Set();
+        let active = head, receipt, call;
+        while (active != null) {
+            if (!fileNodeId(active) || seen.has(active) || !Object.hasOwn(graph, active)) throw {code: 409};
+            seen.add(active);
+            if (active === node) {
+                receipt = graph[active]?.message;
+                if (graph[active]?.parent !== callNode) throw {code: 409};
+            }
+            if (active === callNode) call = graph[active]?.message;
+            active = graph[active]?.parent;
+        }
+        const command = receipt?.author?.name, value = receipt?.metadata?.canvas;
+        if (!receipt || !call || receipt.id !== message || call.id !== callMessage || receipt.author?.role !== "tool" ||
+            !["canmore.create_textdoc", "canmore.update_textdoc", "canmore.comment_textdoc"].includes(command) ||
+            call.author?.role !== "assistant" || call.recipient !== command || !value || typeof value !== "object" || Array.isArray(value) ||
+            value.textdoc_id !== document || value.is_failure != null && value.is_failure !== false ||
+            value.version != null && (!Number.isSafeInteger(value.version) || value.version < 0)) throw {code: 409};
+        for (const item of [call, receipt]) if (item.metadata?.summary_type === "raw_cot" ||
+            item.metadata?.codex_optimistic_steering_user || item.metadata?.codex_optimistic_steering_assistant ||
+            ["failed", "error", "finished_error"].includes(item.status)) throw {code: 409};
+        for (const [key, maximum] of [["title", 8192], ["textdoc_type", 128]])
+            if (value[key] != null && (typeof value[key] !== "string" || value[key].length > maximum)) throw {code: 409};
+        const fields = [command, document, value.title ?? null, value.textdoc_type ?? null, value.version == null ? null : String(value.version)];
+        const digest = await writingHash("chud-canvas-source-v1\n" + (await Promise.all(fields.map(v => v == null ? "-" : writingHash(v)))).join("\n"));
+        if (digest !== sourceDigest || cookie("_account") !== session.choice) throw {code: 409};
+    };
+    const canvasDocument = async (session, signal) => {
+        await qualifyCanvas(session, signal);
+        const response = await accountFetch("/backend-api/conversation/" + request.id + "/textdocs", {headers: session.headers, signal});
+        if (!response.ok) { await response.body?.cancel(); throw {code: response.status}; }
+        if (!(response.headers.get("Content-Type") || "").includes("application/json")) throw {code: -1};
+        const reader = response.body?.getReader();
+        if (!reader) throw {code: -1};
+        const decoder = new TextDecoder("utf-8", {fatal: true});
+        let text = "", bytes = 0;
+        try {
+            for (;;) {
+                const {value, done} = await reader.read();
+                if (done) break;
+                bytes += value.length;
+                if (bytes > 32 * 1024 * 1024) throw {code: 413};
+                text += decoder.decode(value, {stream: true});
+            }
+            text += decoder.decode();
+        } finally { await reader.cancel().catch(() => {}); }
+        const rows = JSON.parse(text);
+        if (!Array.isArray(rows)) throw {code: -2};
+        const matches = rows.filter(row => row?.id === request.document);
+        if (matches.length !== 1) throw {code: matches.length ? 409 : 404};
+        const row = matches[0];
+        if (typeof row.content !== "string") throw {code: -2};
+        if (new TextEncoder().encode(row.content).length > 16 * 1024 * 1024) throw {code: 413};
+        for (const [key, maximum] of [["title", 8192], ["type", 128]])
+            if (row[key] != null && (typeof row[key] !== "string" || row[key].length > maximum)) throw {code: -2};
+        const digest = await writingHash(row.content);
+        await qualifyCanvas(session, signal);
+        const current = await authenticate(signal);
+        if (current.scope !== session.scope || current.choice !== session.choice) throw {code: 409};
+        return {document: request.document, source_digest: request.sourceDigest, digest, title: row.title ?? null, type: row.type ?? null,
+            ...(digest === request.known ? {unchanged: true} : {content: row.content})};
+    };
+
     const qualifyWritingLibrary = async (session, signal) => {
         const {id, head, node, message, key, library, sourceDigest, known} = request;
         if (!request.scope || request.shared === true || request.post != null || !uuid.test(id) ||
@@ -1862,12 +1933,13 @@
         if (event.data !== request.nonce || event.ports.length !== 1) return;
         window.removeEventListener("message", receive);
         const port = event.ports[0];
-        const readController = ["search", "instructions", "memorySettings", "savedMemories", "dot", "subagentTurns", "dotDelivery", "writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical", "writingSaveObservation", "composerTools"].includes(request.kind)
+        const readController = ["search", "instructions", "memorySettings", "savedMemories", "dot", "subagentTurns", "dotDelivery", "writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical", "writingSaveObservation", "composerTools", "canvasDocument"].includes(request.kind)
             ? new AbortController() : null;
         if (readController) port.onmessage = message => { if (message.data === "X") readController.abort(); };
         try {
             const signal = readController?.signal;
             const session = await authenticate(signal);
+            if (request.kind === "canvasDocument") { sendPacket(port, session.scope, await canvasDocument(session, signal)); return; }
             if (request.kind === "composerTools") { sendPacket(port, session.scope, await composerTools(session, signal)); return; }
             if (["writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical"].includes(request.kind)) { sendPacket(port, session.scope, await writingLibrary(session, signal)); return; }
             if (request.kind === "writingSaveObservation") { sendPacket(port, session.scope, await writingSaveObservation(session, signal)); return; }
@@ -2225,7 +2297,7 @@
             const code = Number.isInteger(error?.code) ? error.code : 0;
             port.postMessage(error?.uploadProblem ? "U" + JSON.stringify(error.uploadProblem) : "E" + code);
         } finally {
-            if (["writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical", "writingSaveObservation", "composerTools"].includes(request.kind)) readController?.abort();
+            if (["writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical", "writingSaveObservation", "composerTools", "canvasDocument"].includes(request.kind)) readController?.abort();
             port.close();
         }
     };

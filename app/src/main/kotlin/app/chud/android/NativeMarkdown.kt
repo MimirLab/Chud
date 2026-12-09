@@ -83,6 +83,7 @@ private data class MarkdownContent(
     val openDocument: ((WritingDocument) -> Unit)?,
     val libraryPreview: (@Composable (WritingDocument) -> Unit)?,
     val outline: MarkdownOutline?,
+    val tableKeys: Map<TableBlock, String>,
 )
 
 internal data class MarkdownHeading(val position: Int, val level: Int, val label: String)
@@ -101,6 +102,8 @@ internal fun NativeMarkdown(
     libraryPreview: (@Composable (WritingDocument) -> Unit)? = null,
     outline: MarkdownOutline? = null,
     writing: Boolean = documents.isNotEmpty(),
+    tableOwner: String? = null,
+    writingTableOwner: String? = null,
 ) {
     val boundaries = remember(documents) { documents.writingBoundaries() }
     val libraryPreviews = remember(documents, libraryPreview != null) {
@@ -108,6 +111,29 @@ internal fun NativeMarkdown(
     }
     val tree = remember(value, writing, boundaries) {
         (if (!writing) markdown else if (boundaries.isEmpty()) writingMarkdown else markdownParser(true, boundaries)).parse(value)
+    }
+    val tableKeys = remember(tree, tableOwner, writingTableOwner, documents) {
+        buildMap<TableBlock, String> {
+            if (tableOwner != null || writingTableOwner != null) {
+                val occurrences = mutableMapOf<String, Int>()
+                tree.accept(object : AbstractVisitor() {
+                    override fun visit(node: CustomBlock) {
+                        if (node is TableBlock) {
+                            val container = generateSequence(node.parent) { it.parent }.filterIsInstance<WritingDirective>().firstOrNull()
+                            val document = container?.let { block -> documents.singleOrNull { it.opening == block.opening } }
+                            val owner = if (document != null && writingTableOwner != null) "$writingTableOwner:${document.key ?: document.index}" else tableOwner
+                            if (owner != null) {
+                                val line = node.sourceSpans.firstOrNull()?.let { value.substring(it.inputIndex, it.inputIndex + it.length) }.orEmpty()
+                                val base = "$owner:table:${app.chud.core.provider.writingBodyDigest(line)}"
+                                val occurrence = occurrences[base] ?: 0; occurrences[base] = occurrence + 1
+                                put(node, "$base:$occurrence")
+                            }
+                        }
+                        super.visit(node)
+                    }
+                })
+            }
+        }
     }
     LaunchedEffect(tree, outline) {
         if (outline != null) {
@@ -144,7 +170,7 @@ internal fun NativeMarkdown(
     val mathSnapshot = previews.toMap()
     var mathSelection by remember(worker) { mutableStateOf<Pair<MathFormula?, String>?>(null) }
     LaunchedEffect(inputs) { if (mathSelection != null && mathSelection !in inputs) mathSelection = null }
-    val content = remember(tree, openLink, fileLinks, images, imageAnchor, renderImage, renderInlineImage, citations, openCitation, mathSnapshot, documents, openDocument, libraryPreview, libraryPreviews, outline) {
+    val content = remember(tree, openLink, fileLinks, images, imageAnchor, renderImage, renderInlineImage, citations, openCitation, mathSnapshot, documents, openDocument, libraryPreview, libraryPreviews, outline, tableKeys) {
         val positions = linkedMapOf<Image, MarkdownImage>()
         val eligibleImages = if (libraryPreviews.isEmpty()) images else images.filter { it.file?.writingLibrary == null }
         val candidates = eligibleImages.groupBy { it.assetPointer }
@@ -166,7 +192,7 @@ internal fun NativeMarkdown(
             }
         })
         MarkdownContent(openLink, fileLinks, positions, eligibleImages.map { it.assetPointer }.toSet(), renderImage, renderInlineImage, citations, openCitation,
-            mathSnapshot, { formula, source -> mathSelection = formula to source }, documents, openDocument, libraryPreview, outline)
+            mathSnapshot, { formula, source -> mathSelection = formula to source }, documents, openDocument, libraryPreview, outline, tableKeys)
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         tree.children().forEach { MarkdownBlock(it, content) }
@@ -288,7 +314,7 @@ private fun MarkdownTable(node: TableBlock, content: MarkdownContent) {
             maxOf(textWidth, mediaWidth, mathWidth)
         } }
     }
-    NativeTable(measured, rows.firstOrNull()?.all { it.isHeader } == true,
+    NativeTable(measured, rows.firstOrNull()?.all { it.isHeader } == true, preferenceKey = content.tableKeys[node],
         header = { column -> rows.firstOrNull()?.getOrNull(column)?.let { MarkdownInline(it, content, header) } },
         cell = { row, column -> rows.getOrNull(row)?.getOrNull(column)?.let { cell ->
             MarkdownInline(cell, content, (if (cell.isHeader) header else body).copy(textAlign = when (cell.alignment) {

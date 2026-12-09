@@ -488,6 +488,9 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     suspend fun writingLibrary(scope: String, generation: Long, target: app.chud.core.provider.WritingLibraryTarget,
         known: app.chud.core.provider.WritingLibraryVersion?) = inWorkspaceScope(scope, generation) { source.writingLibrary(scope, target, known) }
 
+    suspend fun canvasDocument(scope: String, generation: Long, target: app.chud.core.provider.CanvasTarget, known: String?) =
+        inWorkspaceScope(scope, generation) { source.canvasDocument(scope, target, known) }
+
     suspend fun writingLibraryPreview(scope: String, generation: Long, target: app.chud.core.provider.WritingLibraryTarget,
         known: app.chud.core.provider.WritingLibraryVersion?) = inWorkspaceScope(scope, generation) { source.writingLibraryPreview(scope, target, known) }
 

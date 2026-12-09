@@ -200,7 +200,8 @@ internal fun NativeWritingDocument(
                 images = if (libraryBacked || !exactBody) emptyList() else block.markdownImages, imageAnchor = null, renderImage = renderImage,
                 renderInlineImage = renderImage, citations = citations, openCitation = { index ->
                     references.getOrNull(index)?.let { selectedSource = it; sourcesOpen = true }
-                }, outline = outline, writing = true)
+                }, outline = outline, writing = true,
+                tableOwner = "writing:${libraryTarget?.message ?: saveTarget?.message ?: "view"}:${document.key ?: document.index}")
         } }
         if (references.any { it.isWebCitation }) TextButton(onClick = { selectedSource = null; sourcesOpen = true }) { Text("Reply sources") }
         }

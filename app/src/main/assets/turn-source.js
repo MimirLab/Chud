@@ -171,14 +171,23 @@
             }
             if (!chain) throw new Error("Provider scope unavailable");
             clientScope = require("kCjN").a(token, chain, chain.get(token.id));
-            service = clientScope.get(require("r3oB").a);
-            if (typeof service.startCompletionStream !== "function" || typeof service.stopCompletion !== "function")
-                throw new Error("Provider client changed");
-            identity = {accountId: clientScope.get(require("SPnB").f), userId: clientScope.get(require("SPnB").k)};
+            // A mounted scope can precede account hydration on a fresh provider page.
+            // Wait for its identity before constructing the service or comparing scope.
+            for (let attempt = 0; attempt < 25 && !identity; attempt++) {
+                startup.signal.throwIfAborted();
+                if (accountChoice() !== initialChoice) throw new Error("Scope changed");
+                const value = {accountId: clientScope.get(require("SPnB").f), userId: clientScope.get(require("SPnB").k)};
+                if ([value.accountId, value.userId].every(id => typeof id === "string" && id.length > 0)) identity = value;
+                else await new Promise(resolve => setTimeout(resolve, 500));
+            }
+            if (!identity) throw new Error("Provider identity unavailable");
             const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([identity.userId, identity.accountId])));
             const scopeHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
             if (scopeHash !== request.scope) throw new Error("Scope changed");
             assertCurrent();
+            service = clientScope.get(require("r3oB").a);
+            if (typeof service.startCompletionStream !== "function" || typeof service.stopCompletion !== "function")
+                throw new Error("Provider client changed");
             const Request = require("Kwur").Request;
             const options = {expectedIdentity: identity, assertRequestCurrent: assertCurrent, signal: startup.signal};
             const verifySteering = async thread => {

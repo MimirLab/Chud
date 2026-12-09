@@ -39,7 +39,8 @@ internal fun NativeWritingLibraryBody(
     }
     NativeMarkdown(body, openLink = { href -> references.files.firstOrNull { it.href == href }?.let(::download) ?: openLink(href) },
         fileLinks = references.files.map { it.href }.toSet(), images = references.images, imageAnchor = null,
-        renderImage = render, renderInlineImage = render, outline = outline, writing = true)
+        renderImage = render, renderInlineImage = render, outline = outline, writing = true,
+        tableOwner = "writing:${source.target.message}:${source.target.key}")
     if (gallery.expanded && sources.isNotEmpty()) ReplyGalleryViewer(media.images, sources, { target(it.image) },
         "Document image", gallery, save = { it.image.file?.let(::download) }, dismiss = { gallery.expanded = false })
 }

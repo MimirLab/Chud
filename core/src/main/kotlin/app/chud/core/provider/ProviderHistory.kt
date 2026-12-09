@@ -656,6 +656,11 @@ data class ProviderThread(
         return ancestry.filterNot(ConversationMessage::isHidden)
     }
 
+    fun canvasDocuments(head: String? = selectedHead): List<CanvasReference> {
+        if (head == null || sharedSnapshot || sharedPost != null || sharePublic != null || shareVisible != null || shareAudience != null) return emptyList()
+        return canvasReferences(id, head, ancestry(head))
+    }
+
     fun pendingQuestions(head: String?, incoming: List<ConversationMessage> = emptyList()): List<PendingQuestions> {
         val (ancestry, complete) = traceAncestry(graph, head)
         require(complete)
@@ -813,7 +818,7 @@ private fun parseMessage(id: String, parent: String?, message: JsonObject?): Con
                 .toString().takeIf { it.length <= 1_000_000 }
         } else null,
         metadata?.get("model_dil_v2")?.let { it.isJsonNull } != false && writing.availability != WritingBlockAvailability.UNAVAILABLE,
-        writing, writingSource)
+        writing, writingSource, if (!optimistic) message?.canvasEvent() else null)
 }
 
 private fun JsonObject.regenerationPromptSource(): String? {

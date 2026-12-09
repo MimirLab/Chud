@@ -29,6 +29,7 @@ import androidx.core.content.edit
 
 internal class AppearancePreferences(context: Context, file: String = "chud_appearance") {
     private val stored = context.getSharedPreferences(file, Context.MODE_PRIVATE)
+    val tables = TableLayoutPreferences(context, "$file.tables")
     init {
         // The owner retired palette switching. Discard its obsolete preference.
         if(stored.contains("theme"))stored.edit {remove("theme")}

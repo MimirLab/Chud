@@ -16,6 +16,8 @@ Anonymous source archives and revision/hash metadata are outside the checkout at
 
 ## Where each mechanism fits
 
+Legacy Canvas follow-up: the pinned SDK has no textdoc resource. Exporter350f469 supplies selected-branch call/receipt identity, while an additional MIT [continuity-manager snapshot2334b7722b8150adda1db4b21784e3fca07e57ad](https://github.com/popvarachat/chatgpt-continuity-manager/blob/2334b7722b8150adda1db4b21784e3fca07e57ad/chatgpt-conversation-handoff-exporter.user.js) identifies the canonical scoped GET textdocs route. Chud rebuilds the source-bound native reader and retains its own credential gateways and bounded visit state. Loose coercion, broad request-header reuse, inventory/export storage and regex replay are rejected. The route's fresh authenticated result is an empty array, distinct from nonempty body qualification. [Canvas evidence and literature](canvas-work.md) records the consumed fields, exact source hash, controlled cases and remaining work. No donor code was installed, executed or copied.
+
 | Area | Useful donor mechanism | Current Chud decision and next proof |
 | --- | --- | --- |
 | Provider resource access | The SDK separates ChatGPT product resources from Codex inference and centralizes transport. It already inventories conversations, models, account, files, projects, shares, voice, Apps, connectors and writing blocks | Use this inventory before rediscovering routes. Keep Chud's native UI and existing scoped session transport. Compare a documented direct read first; inspect first-party implementation when behavior, freshness or coverage is missing. Existing working routes and stronger scope/recovery guarantees are not discarded merely to resemble the SDK |

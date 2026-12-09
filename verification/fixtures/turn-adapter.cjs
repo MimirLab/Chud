@@ -67,8 +67,14 @@ async function run(overrides = {}, mode = 'success') {
     }};
     const token = {id: 'app-scope'};
     const chain = new Map([[token.id, {token}]]);
+    let identityReads = 0;
     const scope = {get(key) {
         if (key === 'capability') return {isCapable: mode !== 'tool-account-denied' && !(mode === 'tool-capability-changed' && toolReads > 1)};
+        if ((key === 'account' || key === 'user') && mode.startsWith('identity-')) {
+            identityReads++;
+            if (mode === 'identity-missing' || mode === 'identity-cancel' || identityReads <= 2) return undefined;
+            if (mode === 'identity-foreign') return 'foreign-identity';
+        }
         return key === 'account' ? 'fixture-account' : key === 'user' ? 'fixture-user' : service;
     }};
     let streamOptions;
@@ -291,7 +297,10 @@ async function run(overrides = {}, mode = 'success') {
     let runtimeReads=0;
     const context = vm.createContext({Map, URL, AbortController, TextEncoder, crypto: webcrypto,
         performance:{getEntriesByType:()=>mode==='runtime-startup'&&++runtimeReads<3?[]:[{name:'https://foreign.example/cdn/633146.abcdef.js'},{name:'https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/633146.abcdef.js'}]},
-        setTimeout: (fn, ms) => { const timer = setTimeout(fn, ms); timer.unref(); return timer; },
+        setTimeout: (fn, ms) => {
+            if (mode === 'identity-cancel' && ms === 500) queueMicrotask(() => port.onmessage({data:'X'}));
+            const timer = setTimeout(fn, mode.startsWith('identity-') && ms === 500 ? 0 : ms); timer.unref(); return timer;
+        },
         setInterval: (fn, ms) => { const timer = setInterval(fn, ms); timer.unref(); return timer; }, clearInterval,
         location: {origin: 'https://chatgpt.com'},
         window: {addEventListener(type, callback) { assert.equal(type, 'message'); listener = callback; }, removeEventListener() {}},
@@ -316,6 +325,12 @@ async function run(overrides = {}, mode = 'success') {
 }
 
 (async () => {
+    const hydrated = await run({}, 'identity-pending');
+    assert.equal(hydrated.calls, 1, 'A mounted provider scope must finish hydrating before the first Send is rejected');
+    assert.equal(hydrated.events.filter(e=>e.type==='ready').length,1);
+    for (const mode of ['identity-missing','identity-foreign','identity-cancel']) {
+        const r=await run({},mode);assert.equal(r.calls,0);assert.equal(r.events.some(e=>e.type==='ready'),false);
+    }
     for(const mode of ['runtime-resource','runtime-startup']){const r=await run({},mode);assert.equal(r.calls,1);assert.equal(r.events.at(-1).reason,'done');}
     const successful = await run();
     assert.equal(successful.calls, 1);
@@ -601,5 +616,5 @@ async function run(overrides = {}, mode = 'success') {
         const r=await run({configuration:{model:'fixture-model',effort:'extended',workMode:true,conversationId:conversation,files:[],tool:'picture_v2'}},mode);
         assert.equal(r.calls,0,mode);assert.equal(r.events.at(-1).dispatched,false);toolCases++;
     }
-    process.stdout.write(`Turn adapter fixtures passed (${83+regenCases+writingCases+toolCases} cases).\n`);
+    process.stdout.write(`Turn adapter fixtures passed (${87+regenCases+writingCases+toolCases} cases).\n`);
 })().catch(error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });

@@ -1,0 +1,13 @@
+# Remembered table layouts
+
+Included in the0.1.79 release candidate. The owner asked for each table to remember its Table/Rows choice and for a default in Settings.
+
+The prior explicit choice was a Compose remember value. It survived streamed AST changes in one component but disappeared when a lazy row or reader was recreated. The new native preference controller retains the most recent256 explicit choices and a separate Automatic/Table/Rows app default. Settings → Appearance exposes that default and Reset saved table layouts. A per-table choice takes precedence. Automatic retains the existing content/viewport heuristic.
+
+Keys hash the account/thread scope, source message or document owner, header structure and equal-header occurrence. No cell text, raw provider identity, conversation body or account inventory is stored. Different messages and threads cannot borrow one another's choice; app restart and appended stream content keep the same table identity. New different-header tables do not shift existing keys. Completed writing previews and full document readers share the writing-document owner. Temporary, restricted and unclassified choices are visit-only. A privacy downgrade removes prior durable choices for that reader, and later ordinary classification does not promote visit-only choices to disk.
+
+Applied owner Software Engineering library reference: Tidwell, *Designing Interfaces*, second edition, complete version-verified1943-character passage `ce_cf42163dac20c48e8a106d70474c6702`. Settings Editor and Alternative Views informed a direct default setting plus independent in-place choices, without changing table content or its existing link/media/citation actions.
+
+Five new native cases verify bounded storage/recreation, exact scope, privacy downgrade/nonpromotion, per-table stream/reentry/default behavior, writing preview/full-body affinity and actual Settings controls. The first16-case selection has15passes and one new fixture error: it assumed that a narrow two-column table automatically uses Rows. The existing heuristic correctly chooses Table. The fixture now explicitly sets its intended Rows default; the focused five-case run passes15.865seconds. No production heuristic was changed to satisfy that assumption.
+
+The final clean0.1.79 selection has54passes plus the known debug/userdebug socket-denial skip across55cases in122.821seconds. All five layout cases and five existing width/navigation/alignment/rich-content/font-scale cases pass. The reviewed settings screenshot uses a synthetic fixture. No provider route, permission, dependency or account operation is added for layout memory. Physical-device feedback remains separate.

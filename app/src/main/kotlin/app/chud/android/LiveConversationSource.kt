@@ -54,6 +54,9 @@ import app.chud.core.provider.historyMatches
 import app.chud.core.provider.libraryFiles
 import app.chud.core.provider.libraryUpload
 import app.chud.core.provider.WritingLibraryTarget
+import app.chud.core.provider.CanvasTarget
+import app.chud.core.provider.CanvasDocument
+import app.chud.core.provider.canvasDocument
 import app.chud.core.provider.WritingLibraryVersion
 import app.chud.core.provider.WritingLibraryObservation
 import app.chud.core.provider.writingLibrary
@@ -175,6 +178,7 @@ internal interface ConversationFeed {
     ): ProviderLibraryUpload
     suspend fun libraryNode(scope: String, libraryId: String, fileId: String): ProviderLibraryFile
     suspend fun writingLibrary(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryObservation = throw ProviderReadFailure(-3)
+    suspend fun canvasDocument(scope: String, target: CanvasTarget, known: String?): CanvasDocument = throw ProviderReadFailure(-3)
     suspend fun writingLibraryPreview(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryPreview = throw ProviderReadFailure(-3)
     suspend fun writingLibraryHistory(scope: String, target: WritingLibraryTarget, cursor: String?): WritingLibraryHistory = throw ProviderReadFailure(-3)
     suspend fun writingLibraryHistorical(scope: String, target: WritingLibraryTarget, cursor: String?, version: WritingLibraryVersion): WritingLibraryHistorical = throw ProviderReadFailure(-3)
@@ -254,8 +258,8 @@ internal class LiveConversationSource(private val context: Context, private val 
     private var replyShareTransport: LiveConversationSource? = null
     private var conversationDeletionTransport: LiveConversationSource? = null
     private val conversationDeletionLock = Mutex()
-    private var writingLibraryTransport: LiveConversationSource? = null
-    private val writingLibraryLock = Mutex()
+    private var documentReadTransport: LiveConversationSource? = null
+    private val documentReadLock = Mutex()
     private var writingSaveTransport: LiveConversationSource? = null
     private val writingSaveLock = Mutex()
     private val composerToolsLock = Mutex()
@@ -565,6 +569,11 @@ internal class LiveConversationSource(private val context: Context, private val 
     override suspend fun writingLibrary(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryObservation =
         writingLibraryRead(scope, target, known, "writingLibrary") { writingLibrary(target, known) }
 
+    override suspend fun canvasDocument(scope: String, target: CanvasTarget, known: String?): CanvasDocument = documentRead(scope,
+        JSONObject().put("kind", "canvasDocument").put("id", target.conversation).put("head", target.head)
+            .put("node", target.node).put("message", target.message).put("callNode", target.callNode).put("callMessage", target.callMessage)
+            .put("document", target.document).put("sourceDigest", target.sourceDigest).put("known", known)) { canvasDocument(target, known) }
+
     override suspend fun writingLibraryPreview(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryPreview =
         writingLibraryRead(scope, target, known, "writingLibraryPreview") { writingLibraryPreview(target, known) }
 
@@ -577,20 +586,24 @@ internal class LiveConversationSource(private val context: Context, private val 
         }) { writingLibraryHistorical(target, version) }
 
     private suspend fun <T> writingLibraryRead(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?,
-        kind: String, configure: JSONObject.() -> Unit = {}, decode: ProviderResponse.() -> T): T = writingLibraryLock.withLock {
+        kind: String, configure: JSONObject.() -> Unit = {}, decode: ProviderResponse.() -> T): T {
+        val request = JSONObject().put("kind", kind).put("id", target.conversation).put("head", target.head)
+            .put("node", target.node).put("message", target.message).put("key", target.key).put("library", target.library)
+            .put("sourceDigest", target.sourceDigest)
+        if (known != null) request.put("known", JSONObject().put("file", known.file).put("number", known.number))
+        request.configure()
+        return documentRead(scope, request, decode)
+    }
+
+    private suspend fun <T> documentRead(scope: String, request: JSONObject, decode: ProviderResponse.() -> T): T = documentReadLock.withLock {
         // A document transfer must not occupy the foreground conversation's request lane.
         if (closed) throw ProviderReadFailure(0)
         val transport = LiveConversationSource(context)
-        writingLibraryTransport = transport
+        documentReadTransport = transport
         try {
-            val request = JSONObject().put("kind", kind).put("id", target.conversation).put("head", target.head)
-                .put("node", target.node).put("message", target.message).put("key", target.key).put("library", target.library)
-                .put("sourceDigest", target.sourceDigest)
-            if (known != null) request.put("known", JSONObject().put("file", known.file).put("number", known.number))
-            request.configure()
             transport.read(request, scope, cancelRemote = true).decode()
         } finally {
-            if (writingLibraryTransport === transport) writingLibraryTransport = null
+            if (documentReadTransport === transport) documentReadTransport = null
             withContext(NonCancellable + Dispatchers.Main.immediate) { transport.close() }
         }
     }
@@ -1155,8 +1168,8 @@ internal class LiveConversationSource(private val context: Context, private val 
 
     fun close() {
         closed = true
-        writingLibraryTransport?.close()
-        writingLibraryTransport = null
+        documentReadTransport?.close()
+        documentReadTransport = null
         writingSaveTransport?.close()
         writingSaveTransport = null
         composerToolsTransport?.close()

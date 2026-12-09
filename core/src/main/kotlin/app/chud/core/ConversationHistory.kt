@@ -67,6 +67,8 @@ data class ConversationMessage(
     val writingBlocks: app.chud.core.provider.WritingBlockCatalogue = app.chud.core.provider.WritingBlockCatalogue.Empty,
     /** Shared immutable rendering basis for writing patches; visit-only, never a second account archive. */
     val writingSourceBlocks: List<ConversationBlock>? = null,
+    /** Disclosed artifact control identity; never a hidden call-body projection. */
+    val canvasEvent: app.chud.core.provider.CanvasEvent? = null,
 )
 
 /** A normalized page. The web adapter, rather than the UI, translates the provider's format. */

@@ -1,6 +1,6 @@
 # Native document work — in progress
 
-This is uncommitted implementation work after v0.1.76, not a shipped feature or a completed parity claim. The full objective includes the current writing/document experience and correct rendering of older Canvas content. Native reading, editing and explicit message/Library Save are connected. One guarded message-backed Save is independently verified. Current bounded inline Library previews and full reply Copy are implemented with controlled native evidence in [the inline work](writing-inline-work.md). Library-backed authenticated Save, current-version media/speech and the remaining rich-document work still need qualification. The earlier checkpoints below are historical.
+The native reader/editor, Save, Library previews/history/Restore and composer-tool increment ships in0.1.77. Email draft headers and current Library media ship in0.1.78. [Release verification](native-documents-email-0.1.78.md) separates controlled and authenticated evidence; neither release completes document parity. The full objective includes modern writing, code, email and Pages as well as older Canvas content. Message-backed body Save and first email Save have guarded live proof. Library-backed authenticated Save/media/speech, header editing, Pages and interactive behavior remain open. The [legacy Canvas follow-up](canvas-work.md) reads canonical resources separately. Earlier unreleased checkpoints below remain historical.
 
 ## Current workflow and donor evidence
 

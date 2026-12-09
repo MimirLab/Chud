@@ -96,7 +96,7 @@ internal fun NativeSettingsDialog(
                     }
                     Column(Modifier.fillMaxSize().then(scroll)) {
                         when (page) {
-                            ChatGptSettingsPage.INDEX -> SettingsIndex(workspace::showSettings, appearance.systemTypeface) { aboutOpen = true }
+                            ChatGptSettingsPage.INDEX -> SettingsIndex(workspace::showSettings) { aboutOpen = true }
                             ChatGptSettingsPage.ACCOUNT -> AccountSettings(workspace, signIn)
                             ChatGptSettingsPage.USAGE -> UsageSettings(workspace)
                             ChatGptSettingsPage.APPEARANCE -> AppearanceSettings(appearance)
@@ -117,7 +117,7 @@ internal fun NativeSettingsDialog(
 }
 
 @Composable
-private fun SettingsIndex(open: (ChatGptSettingsPage) -> Unit, systemTypeface: Boolean, about: () -> Unit) {
+private fun SettingsIndex(open: (ChatGptSettingsPage) -> Unit, about: () -> Unit) {
     SettingsSection("ChatGPT")
     SettingsGroup {
         SettingsRow("Account","Connection and session",WorkspaceGlyph.ACCOUNT){open(ChatGptSettingsPage.ACCOUNT)}
@@ -129,7 +129,7 @@ private fun SettingsIndex(open: (ChatGptSettingsPage) -> Unit, systemTypeface: B
     }
     SettingsSection("Chud")
     SettingsGroup {
-        SettingsRow("Appearance",if(systemTypeface)"Android system font" else "Mek lettering",WorkspaceGlyph.APPEARANCE){open(ChatGptSettingsPage.APPEARANCE)}
+        SettingsRow("Appearance","Fonts and table layout",WorkspaceGlyph.APPEARANCE){open(ChatGptSettingsPage.APPEARANCE)}
         SettingsRow("App links","Open ChatGPT links directly in Chud",WorkspaceGlyph.LINK){open(ChatGptSettingsPage.APP_LINKS)}
         SettingsRow("About Chud",stringResource(R.string.chud_identity),WorkspaceGlyph.SETTINGS,about)
     }
@@ -200,6 +200,16 @@ private fun AccountSettings(workspace: NativeWorkspaceState, signIn: () -> Unit)
 
 @Composable
 private fun AppearanceSettings(appearance: AppearancePreferences) {
+    SettingsSection("Default table layout")
+    Text("Applies to tables without a remembered choice. Automatic adapts to the available width.", Modifier.padding(horizontal = 16.dp))
+    Column(Modifier.selectableGroup()) {
+        for (layout in TableLayout.entries) {
+            val selected = appearance.tables.defaultLayout == layout
+            ListItem(headlineContent = { Text(layout.label) }, trailingContent = { RadioButton(selected, onClick = null) },
+                modifier = Modifier.selectable(selected, role = Role.RadioButton, onClick = { appearance.tables.selectDefault(layout) }))
+        }
+    }
+    TextButton(onClick = appearance.tables::resetSavedChoices) { Text("Reset saved table layouts") }
     SettingsSection("Typeface")
     Column(Modifier.selectableGroup()) {
         for(system in listOf(false,true)) {

@@ -36,6 +36,8 @@ Chud wraps your own signed-in ChatGPT session in a native Android workspace, wit
 - **Listen while you build.** Play ChatGPT’s own Read Aloud audio through a persistent deck with buffering, seeking, ±15-second skips, speed control up to 3× and an audio queue.
 - **Keep your place.** Branch drafts, expand long prompts, queue follow-ups and recover uncertain sends through explicit delivery checks.
 - **Bring da loot.** Browse reply image galleries, zoom into diagrams, read native tables and equations, and save generated files through Android’s document picker.
+- **Tables stay where ya put ’em.** Choose Table or Rows for each table. Chud remembers your choice, with an app default in Appearance settings.
+- **Read da old blueprints.** Open supported legacy Canvas documents in a native read-only reader, with Refresh, Copy and Download.
 - **Keep the workshop close.** Projects, account Library files, plugins, history search, usage and supported Dot messages live in Chud’s native workspace.
 - **Clear da scrap.** Rename, archive or delete chats in the native workspace. Review associated file cleanup before deleting; interrupted deletions keep a status check.
 - **Mind da links.** See each shared conversation’s audience, copy its link or stop sharing it from native Settings. Interrupted removals offer a status check while your chat draft stays put.
@@ -63,6 +65,11 @@ The [user guide](docs/using-chud.md) explains the available controls and their c
 </p>
 
 <p align="center"><img src="docs/screenshots/writing-email.png" width="35%" alt="Native email draft with current To, Cc, Bcc and Subject fields, plus Copy and download controls" /></p>
+
+<p align="center">
+<img src="docs/screenshots/table-settings.png" width="35%" alt="Native Appearance settings with Automatic, Table and Rows defaults and reset controls" />
+<img src="docs/screenshots/canvas.png" width="35%" alt="Native read-only legacy Canvas document with Copy, Refresh and Download controls" />
+</p>
 
 Screenshots use synthetic demonstration data. Model offers and account values come from the signed-in account.
 

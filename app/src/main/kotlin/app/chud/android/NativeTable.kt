@@ -23,6 +23,7 @@ internal fun NativeTable(
     measuredCells: List<List<Int>>, hasHeader: Boolean,
     header: @Composable (Int) -> Unit,
     cell: @Composable (Int, Int) -> Unit,
+    preferenceKey: String? = null,
 ) {
     val columns = measuredCells.maxOfOrNull { it.size } ?: return
     if (columns == 0) return
@@ -30,7 +31,14 @@ internal fun NativeTable(
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     // An explicit view choice and pan position survive streamed AST revisions.
-    var rowChoice by remember { mutableStateOf<Boolean?>(null) }
+    var rowChoice by remember(preferenceKey) { mutableStateOf<TableLayout?>(null) }
+    val preferences = LocalTableLayoutPreferences.current
+    val reader = LocalTableLayoutReader.current
+    val choice = preferenceKey?.let { reader?.choice(it) } ?: rowChoice
+    val layout = choice ?: preferences?.defaultLayout ?: TableLayout.AUTOMATIC
+    fun select(value: TableLayout) {
+        if (reader != null && preferenceKey != null) reader.select(preferenceKey, value) else rowChoice = value
+    }
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("native_table")) {
         val viewport = constraints.maxWidth
         val padding = with(density) { 16.dp.roundToPx() }
@@ -44,12 +52,12 @@ internal fun NativeTable(
         val total = widths.sum()
         val overflow = total > viewport
         val prose = overflow && total > viewport * 1.3f && widths.count { it > viewport * .5f } >= 2
-        val rows = rowChoice ?: prose
+        val rows = when (layout) { TableLayout.AUTOMATIC -> prose; TableLayout.ROWS -> true; TableLayout.TABLE -> false }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (overflow || rowChoice != null) {
+            if (overflow || choice != null || preferences != null) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = !rows, onClick = { rowChoice = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Table") }
-                    SegmentedButton(selected = rows, onClick = { rowChoice = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Rows") }
+                    SegmentedButton(selected = !rows, onClick = { select(TableLayout.TABLE) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Table") }
+                    SegmentedButton(selected = rows, onClick = { select(TableLayout.ROWS) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Rows") }
                 }
             }
             if (rows) {

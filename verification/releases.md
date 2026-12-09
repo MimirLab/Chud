@@ -42,6 +42,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Table layouts, provider startup and legacy Canvas — v0.1.79
+
+The0.1.79 update (code80) remembers each table's view and adds Automatic/Table/Rows defaults in Appearance. Provider preparation waits for hydrated identity before scope comparison and service creation, preserving the unknown-operation guard. Supported legacy Canvas cards open native read-only reading/Copy/export. The README/guide include reviewed synthetic settings and document captures. The original signer and permanent Obtainium source remain. [Verification and remaining qualifications](native-layout-startup-0.1.79.md) separate the controlled hydration counterexample, one emulator first Send and narrow Canvas route availability from phone and nonempty live Canvas proof.
+
 ## Native email drafts and current document media — v0.1.78
 
 The [v0.1.78 testing build](https://github.com/MimirLab/Chud/releases/tag/v0.1.78), code79, adds native email header summaries/full reading, header-inclusive Copy/export and first body Save, plus galleries and linked-file downloads from current Library documents. The README and guide include a new reviewed synthetic email capture. Original signing and the permanent Obtainium source are retained. [Release verification](native-documents-email-0.1.78.md) separates controlled cases, one authenticated message-backed first email Save and remaining Library/metadata/header-editing/device work.

@@ -350,7 +350,13 @@ internal fun NativeWorkspaceScreen(
     LaunchedEffect(workspace.needsSignIn) { if (workspace.needsSignIn && drawer.isOpen) drawer.close() }
     val mathWorker = remember(account, generation) { MathWorkerClient(context) }
     DisposableEffect(mathWorker) { onDispose(mathWorker::close) }
-    CompositionLocalProvider(LocalMathWorker provides mathWorker) {
+    val tableThread = workspace.thread
+    val tableReader = remember(account, generation, tableThread?.id, appearanceSettings) {
+        if (account != null && tableThread != null) TableLayoutReader(appearanceSettings.tables, account, tableThread.id, tableThread.privacy) else null
+    }
+    androidx.compose.runtime.SideEffect { tableThread?.let { tableReader?.updatePrivacy(it.privacy) } }
+    CompositionLocalProvider(LocalMathWorker provides mathWorker, LocalTableLayoutPreferences provides appearanceSettings.tables,
+        LocalTableLayoutReader provides tableReader) {
     ModalNavigationDrawer(
         drawerState = drawer,
         gesturesEnabled = drawer.isOpen,
@@ -912,6 +918,8 @@ private fun ColumnScope.NativeThreadScreen(
     }
     val downloadFile = rememberReplyFileDownload(workspace, generation)
     val baseMessages = remember(thread, head) { thread.visibleMessages(head) }
+    val canvasReferences = remember(thread, head) { thread.canvasDocuments(head) }
+    val canvasGroups = remember(canvasReferences) { canvasReferences.groupBy { it.anchor } }
     val editDrafts = remember(account, generation, thread.id) { mutableMapOf<String, PromptEditDraft>() }
     var activeEdit by remember(account, generation, thread.id) { mutableStateOf<PromptEditDraft?>(null) }
     activeEdit?.let { draft ->
@@ -973,6 +981,19 @@ private fun ColumnScope.NativeThreadScreen(
     // The reading view outlives lazy-row recycling, but never its source or workspace.
     var expandedPrompt by remember(account, thread.id, generation) { mutableStateOf<ExpandedPromptView?>(null) }
     var expandedDocument by remember(account, thread.id, generation) { mutableStateOf<ExpandedWritingView?>(null) }
+    var expandedCanvas by remember(account, thread.id, generation) { mutableStateOf<app.chud.core.provider.CanvasTarget?>(null) }
+    val canvasView = expandedCanvas?.let { selected ->
+        canvasReferences.firstOrNull { it.target.sameCanvasBinding(selected) }?.let { origin ->
+            canvasReferences.lastOrNull { it.target.document == origin.target.document }
+        }
+    }
+    LaunchedEffect(canvasReferences, expandedCanvas) { if (expandedCanvas != null && canvasView == null) expandedCanvas = null }
+    canvasView?.let { current ->
+        key(account, generation, thread.id, current.target.document) {
+            NativeCanvasDocument(current, { target, known -> workspace.canvasDocument(account, generation, target, known) },
+                openLink, { expandedCanvas = null })
+        }
+    }
     val writingPreviewPermits = remember(account, sourceConversation, generation) { kotlinx.coroutines.sync.Semaphore(4) }
     val promptView = expandedPrompt?.takeIf { selected -> messages.any(selected::matches) }
     LaunchedEffect(messages, expandedPrompt) { if (expandedPrompt != null && promptView == null) expandedPrompt = null }
@@ -1151,7 +1172,7 @@ private fun ColumnScope.NativeThreadScreen(
             }) { Text("Go to match") }
         }, dismissButton = { TextButton(onClick = { findOpen = false }) { Text("Close") } })
     }
-    if (messages.isEmpty()) Text(if (head == null && thread.heads.isNotEmpty()) "Choose a branch to view its messages." else "No visible messages.",
+    if (messages.isEmpty() && canvasReferences.isEmpty()) Text(if (head == null && thread.heads.isNotEmpty()) "Choose a branch to view its messages." else "No visible messages.",
         Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Box(Modifier.fillMaxWidth().weight(1f).nestedScroll(readingScroll)) {
         LazyColumn(
@@ -1164,7 +1185,11 @@ private fun ColumnScope.NativeThreadScreen(
                 NativeActivityTimeline(historicalActivity.getValue(null), false, openLink,
                     clock = historicalClocks[null] ?: app.chud.core.provider.ActivityClock(), openAgent = openAgent)
             }
+            if (messages.isEmpty() && canvasGroups[null]?.isNotEmpty() == true) item("unanchored-canvas") {
+                canvasGroups.getValue(null).forEach { reference -> NativeCanvasCard(reference) { expandedCanvas = reference.target } }
+            }
             itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+                if (index == 0) canvasGroups[null]?.forEach { reference -> NativeCanvasCard(reference) { expandedCanvas = reference.target } }
                 if (index == 0) historicalActivity[null]?.let { NativeActivityTimeline(it, false, openLink, Modifier.padding(bottom = 12.dp),
                     clock = historicalClocks[null] ?: app.chud.core.provider.ActivityClock(), openAgent = openAgent) }
                 val target = ReadAloudTarget(account, sourceConversation, message.sourceMessageId)
@@ -1294,6 +1319,9 @@ private fun ColumnScope.NativeThreadScreen(
                 } else historicalActivity[message.id]?.let { rows ->
                     key(message.id) { NativeActivityTimeline(rows, false, openLink, Modifier.padding(top = 12.dp),
                         clock = historicalClocks[message.id] ?: app.chud.core.provider.ActivityClock(), openAgent = openAgent) }
+                }
+                canvasGroups[message.id]?.forEach { reference ->
+                    key(reference.target.node, reference.target.document) { NativeCanvasCard(reference) { expandedCanvas = reference.target } }
                 }
             }
         }
@@ -1612,7 +1640,8 @@ internal fun MessageContent(
                 block.citations, { reference ->
                     message.references.getOrNull(reference)?.let { selectedSource = it; showSources = true }
                 }, documents = block.documents, openDocument = readDocument?.let { open -> { document -> open(block, document) } },
-                libraryPreview = libraryPreview)
+                libraryPreview = libraryPreview, tableOwner = "message:${message.sourceMessageId}:block:$index",
+                writingTableOwner = "writing:${message.sourceMessageId}")
             else -> Text(when (block.kind) {
                 "image_asset_pointer" -> "Image attachment"
                 "audio_asset_pointer" -> "Audio attachment"
