@@ -16,7 +16,9 @@
 https://github.com/MimirLab/Chud
 ```
 
-This source follows the newest published release, including testing builds. The Obtainium link above applies the settings for you. For manual setup, enable **Include prereleases**, sort by **Release date**, and leave **Verify the 'latest' tag** off. Keep this source through future releases; it has no version pinned to it.
+**Tracks the newest published APK, including testing builds.** The Obtainium link imports those settings; it contains no pinned version. After confirming the import, open Obtainium’s **Apps** list and pull down to check for updates. Future checks use the same source.
+
+**Already tracking Chud but missing an update?** Open Chud’s **Additional options** in Obtainium: turn **Include prereleases** on, set **Sort method** to **Release date**, and turn **Verify the 'latest' tag** off. Return to **Apps** and pull down to refresh. [Update troubleshooting](docs/using-chud.md#obtainium-updates).
 
 For a manual install, open **Browse APK releases**, expand **Assets** on the newest release and download **Chud-\<version\>.apk**.
 
