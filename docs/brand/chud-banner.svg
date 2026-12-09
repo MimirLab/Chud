@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="title desc">
+<title id="title">CHUD — Da cobbled chat harness</title>
+<desc id="desc">A green cobbled scrap knot. Independent parody shell for ChatGPT. ChatGPT is owned and operated by OpenAI.</desc>
+<rect width="1200" height="380" rx="8" fill="#111510"/>
+<path d="M22 36L44 14H1158L1180 36V342L1158 366H44L22 342Z" fill="#222B21" stroke="#65715B" stroke-width="3"/>
+<path d="M35 57H1167M35 327H1167" stroke="#3C4935" stroke-width="2"/>
+<g fill="#D2B34C"><path d="M44 15H69L46 41H25Z"/><path d="M85 15H110L87 41H62Z"/><path d="M1125 340H1150L1127 366H1102Z"/><path d="M1166 340H1179L1158 366H1143Z"/></g>
+<g transform="translate(62 78) scale(3.2)"><path d="M30 7H43L54 26L46 40H36L43 28L36 16H30Z" transform="rotate(0 32 32)" fill="#B7E35D"/><path d="M30 7H43L54 26L46 40H36L43 28L36 16H30Z" transform="rotate(60 32 32)" fill="#B7E35D"/><path d="M30 7H43L54 26L46 40H36L43 28L36 16H30Z" transform="rotate(120 32 32)" fill="#B7E35D"/><path d="M30 7H43L54 26L46 40H36L43 28L36 16H30Z" transform="rotate(180 32 32)" fill="#B7E35D"/><path d="M30 7H43L54 26L46 40H36L43 28L36 16H30Z" transform="rotate(240 32 32)" fill="#B7E35D"/><path d="M30 7H43L54 26L46 40H36L43 28L36 16H30Z" transform="rotate(300 32 32)" fill="#B7E35D"/><path d="M40 11L43 16" transform="rotate(0 32 32)" stroke="#111510" stroke-width="1.4"/><path d="M40 11L43 16" transform="rotate(60 32 32)" stroke="#111510" stroke-width="1.4"/><path d="M40 11L43 16" transform="rotate(120 32 32)" stroke="#111510" stroke-width="1.4"/><path d="M40 11L43 16" transform="rotate(180 32 32)" stroke="#111510" stroke-width="1.4"/><path d="M40 11L43 16" transform="rotate(240 32 32)" stroke="#111510" stroke-width="1.4"/><path d="M40 11L43 16" transform="rotate(300 32 32)" stroke="#111510" stroke-width="1.4"/><circle cx="36" cy="11" r="1.7" fill="#D2B34C"/><path d="M35 11H37" stroke="#111510" stroke-width=".8"/></g>
+<g fill="#EAE5D3" font-family="Arial, sans-serif">
+<text x="300" y="139" font-size="88" font-weight="900" letter-spacing="6">CHUD</text>
+<text x="304" y="194" font-size="30" font-weight="700" fill="#B7E35D">DA DIRTY, UGLY CHAT SHELL</text>
+<text x="304" y="246" font-size="23">Independent parody shell for ChatGPT</text>
+<text x="304" y="285" font-size="19" fill="#C5CBBE">ChatGPT is owned and operated by OpenAI.</text>
+</g>
+<g fill="#798273" stroke="#111510" stroke-width="3"><circle cx="45" cy="63" r="9"/><circle cx="1156" cy="63" r="9"/><circle cx="45" cy="319" r="9"/><circle cx="1156" cy="319" r="9"/></g>
+<path d="M40 63H50M1151 63H1161M40 319H50M1151 319H1161" stroke="#111510" stroke-width="3"/>
+</svg>

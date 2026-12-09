@@ -1,0 +1,38 @@
+{
+  "version": "0.1.46",
+  "operation": "native active Work instruction",
+  "qualification": "one owned version-3 active instruction changed the final response; exact original/input/result independently reconciled with zero additional remote mutations; legacy and question paths have controlled coverage only",
+  "public_sources": [
+    {"asset": "405789.c3fb1282ac.js", "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635", "modules": ["r3oB.steerCompletion", "hx97.b", "MOll", "Y86X"]},
+    {"asset": "505159.e63f132417.js", "sha256": "699a2cac5cb35442373ff8ec6a2fa1ad8624f382afd206ff0d46dbd57f85f250", "modules": ["AuIy.b"]}
+  ],
+  "request": {
+    "sdk_method": "service.steerCompletion(body, operationId, scopedOptions)",
+    "sdk_route": "POST /f/steer_turn",
+    "body_fields": ["action: next", "model", "thinking_effort", "conversation_id", "conversation_origin", "parent_message_id", "messages", "async_task_id", "conversation_mode", "gizmo_id", "timezone", "timezone_offset_min"],
+    "async_task_id": "thinking for versions 1 and 3; pro for version 2; not a task UUID",
+    "input_metadata": ["requested_model_slug", "attachments", "chime_version", "turn_id for version 3", "turn_exchange_id when reported"],
+    "options": ["expectedIdentity", "expectedAccountId", "assertRequestCurrent", "onRequestStart"],
+    "credential_location": "ordinary first-party runtime; no credentials or signed headers exported to native code"
+  },
+  "identity": {
+    "segment": "AuIy.b stops at the supplied user boundary and returns the entire segment. It does not filter the result to users. hx97.b scans that segment backwards for protocol metadata, including hidden progress messages.",
+    "saved_graph": "Freeze source node/message, its consumed metadata, latest prompt node/message, requested anchor, workspace/session generation and provider task kind/ID/exchange. A newer head may advance within the same prompt, but a new input, terminal result, archive or conflicting task fails preparation.",
+    "stream": "A saved graph may not yet contain the active protocol message. Retain at most eight typed source-ID/task-metadata tuples from the exact scoped completion or resume channel. Join version 3 to the exact original prompt through an equal nonblank provider exchange, compatible working identity and the native operation scope. The prompt's opaque turn ID and the protocol task ID were different in the qualified live case. No hidden message body is retained for this proof.",
+    "permission": "A stream-derived intent must still be admitted by that live native channel or fresh saved task evidence at Ready, before journal claim and permission. Fresh graph/status are rechecked after permission. A stored proof alone cannot auto-send after restart.",
+    "questions": "Exact unanswered question/source/identity/title/options/answers are validated before Ready and again in the post-permission graph; a changed question refuses dispatch. Active native answers use the steering coordinator. Live active-question qualification remains open."
+  },
+  "receipts": {
+    "rpc": "Void resolution is acknowledgement only. No input event or terminal reply is synthesized.",
+    "input": "Fresh exact operation ID, text, task metadata, source snapshot and file multiset must match. Frozen anchor and prompt remain on the saved input ancestry; provider-created progress between requested anchor and observed parent is allowed. Another input, a final result or a sibling/unrelated anchor cannot supply the normalization proof.",
+    "parent": "Requested parent stays immutable in TurnRequest and receipt scope. The first independently verified saved parent is stored separately as observedParentMessageId. Journal version 5 adds nullable observed_parent without changing encrypted intent bytes; v1-v4 upgrade remains supported.",
+    "reply": "Original generation keeps its stream. Confirmed control receipts are requalified from the separate journal after restart so legacy continuation is not mistaken for a new task. A version-3 terminal result may omit its version tag when it reports the matching task ID and compatible group metadata.",
+    "uncertain": "Keep unknown acceptance; background or explicit checks only read. READY requires explicit Send. No automatic resend, ordinary-next fallback, replacement intent or remote Stop."
+  },
+  "live_evidence": {
+    "initial": "Two separate guarded synthetic tasks completed without an instruction. Initial user-only projection was wrong; then early saved reads still lacked the live protocol. Read-only shape checks found version-3 assistant metadata and matching exchanges, with prompt/protocol ID namespaces distinct. Neither producer was replayed.",
+    "qualified": "The third guarded task derived its target from the active native stream. Its instruction dispatched while the primary stream was active and the saved final contained CHUD_ACTIVE_STEER_OK. Initial verification correctly remained unknown under its then-unqualified parent/version rules.",
+    "recovery": "Exact-operation reads proved server parent normalization, matching input/task/source/file fields and a final with matching task ID but omitted chime tag. Updated controllers reconciled both original frozen requests and observed parent in 7.044 seconds with zero remote mutation attempts. The original producers and verified guard must never be rearmed or rerun."
+  },
+  "limits": ["Live versions 1/2", "live active questions and attachments", "multiple or concurrent-client instructions", "paragen and additional provider schemas", "physical ARM and 16 KiB runtime devices", "queueing and broader R17 parity"]
+}

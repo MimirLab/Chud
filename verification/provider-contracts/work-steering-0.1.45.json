@@ -1,0 +1,44 @@
+{
+  "version": "0.1.45",
+  "operation": "active Work instruction",
+  "qualification": "public first-party source traced; reader correlation verified separately with synthetic tests; native steering mutation not implemented or live-qualified",
+  "public_source": {
+    "asset": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+    "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635",
+    "modules": {
+      "hx97.b": "Derives asyncTaskId, chimeVersion, targetTurnId and turnExchangeId from the current graph. Clarified in 0.1.46: AuIy.b returns the entire segment since the latest user boundary, including progress, rather than a user-filtered list. This helper alone does not prove the task is active.",
+      "MOll": "Uses steerCompletion for an active async task; does not replace the original generation stream with startCompletionStream.",
+      "Y86X": "Builds the normal completion request with the steering flag passed to the contextual transform; packed native question responses have a distinct flag.",
+      "r3oB": "Hydrated first-party service steerCompletion calls safePost /f/steer_turn with ordinary first-party integrity and exact identity/current-request guards. The resolved promise is void, not a reply stream."
+    }
+  },
+  "request_template": {
+    "method": "POST",
+    "sdk_route": "/f/steer_turn",
+    "sdk_method": "service.steerCompletion(request, turnTraceId, options)",
+    "request_fields": ["conversation_id", "parent_message_id", "action", "model", "thinking_effort", "messages", "async_task_id"],
+    "async_task_id": "kind string: thinking for chime 1/3 or pro for chime 2; it is not the task UUID",
+    "message_metadata": ["chime_version", "turn_id for chime 3", "turn_exchange_id when reported"],
+    "ordinary_instruction": "steer_turn_action omitted; answer_now is a separate control and contract",
+    "sdk_options": ["assertRequestCurrent", "expectedIdentity", "expectedAccountId", "onRequestStart"],
+    "credentials": "stay in the existing first-party session runtime; no harvested headers or direct fallback"
+  },
+  "future_native_preflight": [
+    "Bind account, workspace, generation, conversation, selected ancestry, logical task and staged instruction identity.",
+    "Read fresh graph and stream status; require IS_STREAMING and the same first-party-derived async task target immediately before permission.",
+    "Initially qualify chime 3 with a nonblank target task ID; legacy chime 1/2 need a separate exact-target proof.",
+    "Verify model/effort/files and any exact still-unanswered question snapshot before Ready.",
+    "Use an independent steering journal/transport so its active scope and cleanup cannot replace the original generation stream.",
+    "Commit unknown acceptance before granting a single native dispatch permit.",
+    "Read back the exact saved input and logical-task relationship; investigate actual server reparenting before authorizing a receipt. Optimistic placeholders and HTTP/RPC acknowledgements are insufficient.",
+    "Keep unresolved sends for read-only reconciliation. No automatic retransmission or fallback to ordinary next."
+  ],
+  "reader_implementation": {
+    "component": "ReplyContinuation",
+    "scope": "one supplied ancestry within a single ProviderThread; Work origins only",
+    "identity": "chime 3 and equal bounded nonblank task ID; available exchange/working identifiers must be valid and compatible",
+    "completion": "after crossing a user instruction, a visible non-optimistic terminal assistant must report the same task",
+    "subscription": "acceptsFollowInput admits only a matching non-hidden non-optimistic user instruction before a saved terminal reply",
+    "limits": "Conservative when task identity is absent, legacy or contradictory. This does not establish active mutation support, universal provider metadata compatibility or physical-device qualification."
+  }
+}

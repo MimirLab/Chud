@@ -1,0 +1,27 @@
+{
+  "purpose": "Chat prompt edit contract inspection; implementation uses first-party runtime helpers without copying provider implementation",
+  "observed_date": "2026-12-07",
+  "assets": [
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/505159.e63f132417.js",
+      "sha256": "699a2cac5cb35442373ff8ec6a2fa1ad8624f382afd206ff0d46dbd57f85f250"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/517994.8448364d8a.js",
+      "sha256": "dc39c86a2a7f68a254da552eda6f34282493f936bce4e0fd9934e6c049b5f818"
+    }
+  ],
+  "modules": {
+    "aZoZ": "Chat candidate and original parent; excludes targeted replies and big paste",
+    "a1Qm.a": "Pure edited user-message construction retaining supported attachments and media",
+    "o8z7": "Chat submit uses original parent; Work follows a separate edit/retry flow; do not infer identical semantics",
+    "SZi8": "Edit preparation freezes original parent and updated prompt"
+  },
+  "action": "next",
+  "identity": "new durable operation UUID; never reuse the edited source ID",
+  "work_edit": "not implemented by this Chat branch adapter"
+}

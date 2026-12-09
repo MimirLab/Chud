@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service android:name="app.chud.android.ImageFaultService" android:exported="true"
+            android:isolatedProcess="true" android:process=":image_fault_fixture" />
+        <service android:name="app.chud.android.MathFaultService" android:exported="true"
+            android:isolatedProcess="true" android:process=":math_fault_fixture" />
+    </application>
+</manifest>

@@ -1,0 +1,15 @@
+{
+  "coordinate": "io.github.erweixin:ratex-android:0.1.16",
+  "artifact_url": "https://repo.maven.apache.org/maven2/io/github/erweixin/ratex-android/0.1.16/ratex-android-0.1.16.aar",
+  "aar_sha256": "1b2b314e1c12b378a3ff1eeff788a4ef4afe94b744f862a3694783ab34cb2270",
+  "source_repository": "https://github.com/erweixin/RaTeX",
+  "source_tag": "v0.1.16",
+  "source_revision": "e9ecec7ae0a73c4c4e1c2fd1846f2c288f7f2f7f",
+  "native_abis": ["arm64-v8a", "armeabi-v7a", "x86_64"],
+  "software_license": "MIT",
+  "font_license": "SIL Open Font License 1.1",
+  "bundled_notices": "app/src/main/assets/licenses/ratex/",
+  "research_job": "769a694668b4405b88055113f7d94121",
+  "research_source": "e018e673a98c7240b2852681",
+  "qualification": "Owned live Chat source and AOSP x86_64 native rendering; ELF/ZIP checks separate from unqualified physical ARM and 16KiB runtime behavior. No independent universal syntax-coverage claim."
+}

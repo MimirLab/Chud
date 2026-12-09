@@ -1,0 +1,52 @@
+{
+  "version": "0.1.54",
+  "status": "partial_R75_branch_first_Send_and_project_source_verified_retry_share_pending",
+  "public_assets": [
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "status": 200,
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635"
+    }
+  ],
+  "source_mechanics": {
+    "preview": "MrGp.h / at hydrates local clientThreadId from preview graph and retains p0Ph.j source tuple; response id is not saved-thread proof",
+    "creation": "completion request branching_from_conversation_id and branching_from_message_id with absent existing conversation_id; copied reply parent and selected project/model/effort",
+    "native_preparation": "read-only complete source ancestry projected under local draft UUID; no /new_branch request",
+    "proof": "fresh whole visible prefix at native Ready; fresh exact source/ancestry/project in provider transport before Ready and after P; independent new graph prefix/project/input/parent/completion"
+  },
+  "live": {
+    "first_preview_attempt": "one /new_branch POST; receipt retained; original read matches but receipt GET404; not a saved-chat success",
+    "corrected_first_Send": {
+      "seconds": 28.628,
+      "dispatches": 1,
+      "native_preview_no_mutation": true,
+      "saved_copied_prefix": true,
+      "project": true,
+      "exact_input_parent": true,
+      "reply_marker": true,
+      "original_unchanged": true
+    }
+  },
+  "controlled": {
+    "core_tests": 111,
+    "protocol_cases": 125,
+    "native_cases_before_final_UI_arrow_case": 11,
+    "native_cases": 12,
+    "native_seconds": 75.588
+  },
+  "library": {
+    "book": "John Ousterhout, A Philosophy of Software Design, 2nd edition",
+    "passage": "ce_25273c7f37afc476aac496d57fb834a4",
+    "operative_characters": 1571,
+    "application": "Narrow typed source/preview interface hides ancestry projection and prefix hashing; reuse existing durable turn module for first-Send ownership rather than a second creation state machine."
+  },
+  "limits": [
+    "One live owned Work text fork; broader accounts, rich original media and physical devices remain separate.",
+    "Unsent native branch preview is memory-resident. Staged first-Send retains frozen branch target in existing encrypted outbox.",
+    "No verified server conditional update; concurrent earlier-context change must fail independent copied-prefix qualification."
+  ],
+  "artifact": {
+    "versionCode": 55,
+    "sha256": "6849b6c9a9ddd4676ffddfa3d075059752a81e4f304beaccb4da8c2e169851cb"
+  }
+}

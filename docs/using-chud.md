@@ -1,0 +1,85 @@
+# Using and building Chud
+
+Development research from a signed-in account stays private. See [private research and publication](../verification/privacy-publication.md) for synthetic-fixture rules, local configuration, source/APK checks and safe source-candidate creation before distributing updates.
+
+Chud is an independent, parody-themed native Android client for ChatGPT. OpenAI owns and operates ChatGPT and its backend. Chud’s developer provides the client interface. Chud is unaffiliated with and not endorsed by OpenAI.
+
+A scrap-heap sign appears on first launch. Tap **RIGHT. LET’S GO.** to acknowledge it. The acknowledgement is stored locally and later launches go straight to the workspace. Older installations see it once when this notice is first introduced.
+
+**About Chud** in Settings explains the parody identity, the client connection and OpenAI’s ownership and operation of the service. Home and the sign-in header also identify the relationship.
+
+Chud is a native Android workspace for live ChatGPT conversations. Home has a prompt composer and recent chats. The top-left drawer groups recent chats and projects. All available project folders appear there. Expand one to see its cached chats immediately while Chud refreshes them, or select **All projects** for the project workspace. The native home and composer appear while connection data loads; you can start typing before the check completes. Chud uses its fixed Mek palette, with Android font scaling and an optional system typeface. **ChatGPT connection** checks the current session from Home. If sign-in is needed, Chud opens the provider’s authentication form and returns to the workspace after it confirms access.
+
+Before starting a chat, use **Project**, **Files** and **Plugins** above the composer. Search or create a project, clear its selection, attach device/Library files, and choose the account plugins for a Work chat. These choices preserve the prompt and model settings. Send keeps the context selected at that moment while preparing attachments. New project creation retains an uncertain result for checking instead of creating duplicates.
+
+Tap **Expand message** beside the composer controls to edit a long draft across the screen. Model, file and microphone controls remain available; Home also keeps Project, Files and Plugins. **Done** or Back keeps your edits and selection in the compact composer. Send and Save draft retain their explicit actions. **Expand prompt** beneath a sent message opens a full-width reading view without changing the separate draft.
+
+Use **Settings → App links → Open Android settings** to choose ChatGPT domains for Chud. Once selected, Android opens those links directly in the native workspace. The App links page shows Android’s current selection and refreshes when you return. You can also open a link from a message, paste it through **Open a ChatGPT link** on that page, or share its text to Chud from Android. Private conversations, linked messages, shared replies/conversations and Projects stay native. Unsupported ChatGPT destinations show an in-app status. External HTTPS links open in the device browser. Outgoing **Share** is a separate reply action.
+
+The transcript renders Markdown, tables, code, and supported ChatGPT image attachments. Generated images share a gallery within their reply; user attachments have a separate gallery. Sandbox images and static SVG diagrams also render at their Markdown positions, including lists and tables. Image file links open the same native viewer, with Save image for the original file. Tap a thumbnail to select an image, then open the main image for swipe navigation and pinch zoom. Generated document and packet links download inside Chud and open Android’s save picker after the file is complete. Failed transfers can retry; expired provider files may remain unavailable. Open the conversation’s top-right menu to rename the chat in ChatGPT, refresh the thread, find text, move between prompts, or save your reading position. **Save draft** saves an encrypted draft for the selected branch. **Saved drafts** reopens drafts from earlier reply points.
+
+In an eligible project reply, **Add to sources** saves that response to its current ChatGPT project. The native control becomes **Remove from sources** after verification. Both preserve your draft and model/file choices. An uncertain result offers **Check sources** without sending the change again.
+
+**Retry** generates another answer to the original prompt, using that reply’s available model and effort. It keeps the earlier answer as a branch and leaves your draft, cursor, model choice and files intact. Thinking and the new answer stream into the native transcript. An uncertain result offers **Check new answer** or an explicit review of the current answers; reopening the app never silently retries.
+
+**Branch in new chat** opens a separate native draft through that reply. Send its first prompt to create the new ChatGPT conversation. The original chat, draft, cursor, model and files stay separate; Back returns to the original. Unsent branch previews stay available while Chud is running. After Send is staged, normal response recovery retains the exact branch source.
+
+**Share** opens a native preview for **This reply** or **Conversation**, with the audience shown before creation. After Chud verifies the saved content, choose **Share link** or **Copy link**. Opening a supported shared reply also stays in Chud. An uncertain creation offers **Check link** and retains its original identity without silently creating another link. Sharing preserves the independent draft, cursor, model and files.
+
+Tables size short columns to their contents. Wide prose tables open as full-width labelled rows; **Table** restores the aligned grid, with swipe and previous/next column controls. **Rows** returns to vertical reading. Both views keep the same links, figures, citations and math. An explicit view choice and horizontal position survive updates while that table remains open.
+
+While a reply is running, **Queue message** saves a follow-up with its current model, effort and files. **Queued messages** opens inspection, ordering, removal and Pause/Resume controls. Messages send in order while Chud is active, after the exact preceding reply is confirmed complete. Stop pauses remaining queued messages. Later ordinary draft changes stay separate.
+
+Inline and display LaTeX now render natively, including fractions, radicals, matrices and math in tables. Wide equations scroll horizontally. Tap a formula to inspect/copy its LaTeX; incomplete or unavailable previews retain the source. Rendering stays on the device and keeps the original reply text intact.
+
+Web citations have native inline controls and a **Sources** sheet with primary/supporting references and source snippets. Copy reply includes readable citation labels and original source URLs. Sources stay attached to their exact reply and branch; other reference types remain separate work.
+
+The composer’s arrow sends through the signed-in ChatGPT session and streams replies into the native transcript. Chud preserves later typing and the selected model and effort. An uncertain result offers **Check response** before another send. The current implementation permits one unresolved send at a time. The retained emulator has verified a synthetic default-model follow-up, Work new-chat/follow-up requests with explicit model and effort, and a Chat reply using a native-uploaded text file. Other attachment formats, Stop, and other accounts/workspaces still need live qualification.
+
+**Thinking** appears after the submitted prompt during generation, with readable summaries, supported connector/tool steps and nested agent status. Groups expand in place; inspection explains the task, status and search sources. Finished work shows **Worked** and its provider-reported duration when available. The saved thread reconstructs the same activity tree. More activity variants and interactive requests remain in development.
+
+Agent activity inspection includes explicit task instructions when reported. **Open agent thread** shows the assigned task, latest available updates and result in a native view, refreshing during active work while preserving the parent draft. This is the agent's latest work; an older activity row does not establish that the result belongs to that earlier activation. Required source identities remain internal. Agent-control messages hidden from the ordinary transcript can still supply their structured activity. Their raw bodies stay outside the reply chain.
+
+**Your Dot** in the history drawer opens a native view of the connected workspace's recent Dot messages, attachments and pause state. Refresh keeps the current messages visible while checking for updates. Closing returns to your independent chat draft. Use its own native composer to send plain-text messages. An uncertain send offers **Check delivery**; reopening checks delivery without posting again. Task controls, calls, older history and attachment downloads are still being added.
+
+When ChatGPT supplies a readable version of an interactive reply, Chud renders its Markdown, tables, citations and file links natively. Widget programs stay outside the rendered conversation. Interactive controls and Canvas documents still need their own native integrations.
+
+**Transmission details** shows the submitted configuration, confirmation state, identifiers, and client timing. Inspect a received message to compare its source content with native text and block types. This inspector holds the latest visible snapshots in memory.
+
+Open **Reply details** from the menu under an assistant reply to inspect its ChatGPT-reported model and thinking effort. The panel also shows the requested model and conversation default when ChatGPT returns those values.
+
+Open **Settings** from the history drawer. **Usage** reads the signed-in workspace’s plan allowance, reset times, and credit balance. **Archived chats** opens or restores chats from your account. To archive an open chat, use its top-right menu. **Account** lets you check or restore the connection. Chud uses one fixed Mek palette. **Appearance** lets you choose Mek lettering or Android’s system typeface; text follows Android’s font scale. Native metal plates frame the workspace; conversation content stays on a flat readable surface. See [the design and asset notes](../verification/mek-design.md).
+
+**Data controls** shows the training preferences reported by ChatGPT. The ChatGPT switch supports eligible personal accounts. **Shared links** lists shared conversations in the same workspace, opens their native snapshots, and can copy a link.
+
+**Personalization** shows the memory settings reported by ChatGPT and lets you edit and save Custom instructions. **Saved memories** searches the account's saved entries in Chud and shows the reported storage usage when available.
+
+**Search chats** in the history drawer finds titles and message text across your ChatGPT history. Open a result to go to its conversation and the matching message when ChatGPT reports one.
+
+The composer shows the draft’s model and any reported thinking effort. Tap it to open the newest available release. The release row runs from older to newer left to right, above the Luna, Tera, Sol, and Astra grid. Tapping a release selects a model immediately, keeping the current tier when available and using its nearest available tier otherwise. Disabled tiers and releases are unavailable in the current workspace. Tap an available tier or release the effort slider to save the choice with the draft. Model changes preserve effort and attachments. Chud opens the last verified catalogue while it refreshes.
+
+Tap the composer microphone to record. **Transcribe** sends the clip to ChatGPT and adds the editable transcript to the current draft. **Cancel dictation** discards the recording or a pending result. Each clip can run for up to four minutes.
+
+The **attachment** menu opens Android’s photo and document pickers, the camera, a sketch pad, and the signed-in ChatGPT Library. On Home it can also open Projects. Device attachments are encrypted locally. Tap a staged attachment and choose **Upload to Library** to save a copy to ChatGPT. Send also prepares selected device files through that pipeline. The current transfer handles files up to 20 MiB. If the result is uncertain, **Check Library** looks for the same file without uploading again. **Retry transfer** can reuse a retained target and original file ID; an unknown allocation cannot silently create another file. **Add from library** saves a reference to an existing file with the draft. One native text-file upload and Chat reply have live verification; broader formats and interrupted live transfers remain open.
+
+Sent files remain in the transcript as native attachment cards. Names, types and available sizes come from the saved message. Download checks the exact source and saves original bytes through Android's document picker. Distinct files with the same name keep their own identities. Pending messages show a disabled confirmation state, and unsupported references remain visibly unavailable. An existing native-uploaded text file has passed an original-byte download round trip; shared/expired files and broader format previews still need qualification.
+
+Tap the speaker under an assistant reply to play ChatGPT’s own audio. The icon changes to Pause during playback. A persistent Read Aloud deck above the composer identifies the playing reply, shows buffering and lets you seek when the audio is ready, skip back or forward 15 seconds, and choose playback speed up to 3×. Minimize it to keep pause/resume available in a compact strip, then expand it for the full controls. **Queue audio** in the reply menu adds a reply for later. Chud remembers the queue, speed, and listening position. After a restart it waits for Play, checks current access to the exact reply, then reacquires the audio if necessary. Older saved audio also requires that check; it cannot bypass an unavailable source or play offline. Android can keep playing with the screen off.
+
+Reader/audio entries marked **For this visit** keep positions and queued audio limited to the current conversation visit. Chud uses this when temporary/restricted policy is reported or ordinary retention cannot be established. Leaving that reader discards its private audio state. Ordinary queues and checkpoints retain restart recovery. Fresh audio has no named partial cache file. Full temporary/locked support across drafts, action journals and provider unlock controls is still in development; these reader/audio protections cover the surfaces described in the security review.
+
+**Settings → Voice** lists the voices available to your ChatGPT account. Play a provider sample, then select a voice for future Read Aloud captures. Previously saved audio replays in the voice used for its original capture.
+
+See [Chud architecture](../ARCHITECTURE.md) for the product decisions and provider connection. The [security review](../verification/security.md) records protective boundaries, applied references, checks and remaining work. It is an evolving engineering record, not a completed independent audit.
+
+The [donor comparison](../verification/donor-comparison.md) maps the packet's SDK and Tincan source contracts to existing components and missing native integrations, with pinned revisions and explicit evidence levels.
+
+## Build and test
+
+Use JDK21, Android SDK37.0 and build tools36.0.0. The wrapper pins Gradle9.3.1 and its distribution checksum. Prepare the [pinned native decoder toolchain](../verification/native-decoder.md) before the first app build; its source archives and generated AAR stay outside the checkout.
+
+```sh
+bash scripts/staged-gradle.sh :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+```
+
+Use the selected synthetic instrumentation classes/methods in the [emulator runbook](../verification/emulator.md) on Android14 or newer. Do not run unfiltered historical/live producer tests against the retained owner profile. The helper preserves the staged SDK/cache/debug-signing identity; a signature mismatch is not permission to uninstall or clear data. The [operation ledger](../verification/operations.csv), [requirements ledger](../verification/requirements.csv) and [probe results](../verification/probe-results.md) distinguish local fixtures, authenticated operations and remaining work.

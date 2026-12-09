@@ -1,0 +1,21 @@
+.gradle/
+.kotlin/
+**/build/
+local.properties
+*.iml
+.idea/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pass
+*.apk
+*.aab
+/ChatGPT-Power-Client-Packet-*.zip
+# Owner-supplied research packets are local inputs, not publication artifacts.
+/Chud-*.zip
+.env
+.env.*
+!.env.example
+/verification/fixtures/node_modules/
+

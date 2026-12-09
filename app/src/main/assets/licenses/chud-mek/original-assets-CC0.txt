@@ -1,0 +1,11 @@
+CC0 1.0 Universal — Original Chud vector assets and integration starter code
+
+To the extent possible under law, the creator has waived all copyright and
+related or neighboring rights to the original SVG assets, design tokens,
+and Kotlin starter code in this asset set under CC0 1.0 Universal.
+
+Full legal text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+This dedication applies only to original assets and starter code in this
+kit. Included font software is governed by each font's own bundled license.
+Reference images and generated concept images are separate materials.

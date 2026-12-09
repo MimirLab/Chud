@@ -1,0 +1,132 @@
+{
+  "feature": "Native plain-text Dot messaging (partial R06)",
+  "release": "0.1.64",
+  "status": "native plain-text Send live-qualified on retained Android36 account; final normal build/core/lint and84native regressions passed; partialR06",
+  "source": {
+    "kind": "anonymous public first-party source, inspected outside checkout",
+    "api": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/async/762592.b23504a6df.js",
+    "api_sha256": "145e8c3c6d0dee8df98b3e68055a5c3d44cbf125ab3debb82eab77a03345f3bd",
+    "api_module": "wJeT.createNativeMessagingApi",
+    "view": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/async/584827.4e9c1e6a44.js",
+    "view_sha256": "bd2a3f6b24260bec95ca0faca870f5d8c10329c43c852369c8d4a1ec6f99b97f",
+    "mechanism": "The existing ordinary first-party browser Request client and its browser integrity helper. No donor runtime, credential extraction, native attestation imitation or relay.",
+    "startup": "Runtime discovered from same-origin link or existing resource entries, with bounded hydration wait; short-lived separate nonvisual root transport for Send; ordinary JSON reads retain robots.txt document. The turn transport uses the same qualified discovery rules."
+  },
+  "donor_decision": "Pinned SDK e54bb7c does not document this Dot POST; pinned Tincan bfb7e05 has room reads and DOM Send. Retain Chud scope/recovery and build an original native composer against the first-party structured API, rather than adopting DOM controls or a whole messaging client.",
+  "destination": {
+    "identity": [
+      "workspace",
+      "Dot",
+      "room",
+      "owner"
+    ],
+    "fresh_checks": [
+      "authenticated workspace and user",
+      "Dot account prefix",
+      "primary active root -> matching Dot record",
+      "exact messaging room and creator",
+      "DM",
+      "chatgpt:messaging",
+      "room aeon_id == Dot",
+      "not paused",
+      "provider sender == creator"
+    ],
+    "root_drift": "The current root qualifies the Dot record on each preflight. A task-root change does not itself change the DM destination. A different room, Dot or owner fails.",
+    "times": [
+      "before preparation",
+      "after dispatch permission"
+    ]
+  },
+  "send": {
+    "method": "POST",
+    "path": "/backend-api/messaging/rooms/{room_id}/messages",
+    "body": {
+      "content": {
+        "text": "exact frozen native draft"
+      },
+      "request_id": "operation UUID",
+      "idempotency_token": "same operation UUID",
+      "timezone_offset_min": "device offset"
+    },
+    "preparation": "Provider T5JX.a calpico_send_message browser helper; integrity stays inside browser context",
+    "transport": "Provider Request.safePost with expected account/user, assertRequestCurrent, retry:false and bounded timeout",
+    "consumed_response": [
+      "id as an unconfirmed delivery candidate"
+    ],
+    "deduplication": "Field naming alone does not establish backend deduplication or retention. Never automatically retry UNKNOWN."
+  },
+  "verification": {
+    "method": "GET",
+    "path": "/backend-api/messaging/rooms/{room_id}/messages?limit=32[&around={known_receipt}|&before={older_cursor}]",
+    "bound": "One around page for a known receipt; at most four older pages without one; cyclic/malformed/oversized pages fail or remain unconfirmed",
+    "consumed_fields": [
+      "id",
+      "request_id",
+      "account_user_id",
+      "deleted_at",
+      "content.text",
+      "content.attachments",
+      "optional role",
+      "optional room_id"
+    ],
+    "proof": "Same scope and freshly qualified Dot/room/owner; exact request UUID, sender, original text, no attachments/deletion and exact known receipt if any",
+    "absence": "A bounded miss is unconfirmed delivery, never proof that no send occurred.",
+    "observed_live": {
+      "initial_attempt": "READY; zero dispatch grants; stopped before provider POST because the lightweight document had no runtime",
+      "diagnosis": "Runtime-backed root then exposed lazy startup: initial HTML no JS preload; settled same-origin resource entries contain current runtime; no user challenge was solved or bypassed",
+      "preparation": "Withheld permission reached Ready after bounded same-origin resource discovery; original journal remained READY",
+      "continuation": "Same immutable original operation, target and body; explicit READY retry; 1 native dispatch grant; 1 independent exact-delivery read; SENT and stored body retired; fresh scoped same-room native read with 32 messages",
+      "seconds": 22.072,
+      "limits": "Delivery proof, not assistant-response completion, full Dot lifecycle, server deduplication or broader account/device coverage"
+    }
+  },
+  "recovery": {
+    "store": "One encrypted outstanding intent per workspace in app-private no-backup AtomicFile storage; no message archive",
+    "states": [
+      "READY",
+      "UNKNOWN",
+      "RECEIPT",
+      "SENT",
+      "CANCELLED",
+      "REFUSED",
+      "DISMISSED"
+    ],
+    "permission": "Cross-instance atomic READY -> UNKNOWN claim commits before P; target and current view are checked on both sides",
+    "restart": "READY waits for explicit retry/cancel. UNKNOWN and RECEIPT only read. No automatic message submission.",
+    "terminal": "Confirm, cancel, explicit rejection or explicit dismissal removes the stored submitted body. Dismissal does not establish nondelivery.",
+    "refusal": "Only a qualified provider FetchError with non-network 4xx excluding 408 means explicit rejection; timeouts, network/server errors, unqualified exceptions and post-permission preflight failures remain uncertain.",
+    "ui": "Native dedicated Dot editor; parent draft and later typing are independent; old account/visit completions cannot refresh a new view."
+  },
+  "library": {
+    "collection": "Software Engineering",
+    "reference": "Ian Gorton, Foundations of Scalable Systems; complete source-version-verified indexed passage ce_64c038f907d4e0d75a7d6e7f978934a6 (1939 characters)",
+    "application": "Lost responses cannot distinguish committed effects from failed delivery. Persist uncertainty before dispatch, require independent exact-request observation, and avoid blind retry or inferred exactly-once semantics. No book code copied."
+  },
+  "limits": [
+    "Plain text only",
+    "No Dot pause/resume/Stop/task/call implementation",
+    "No older-history UI or attachment download/gallery",
+    "No assumed native-host attestation path",
+    "Other accounts, provider changes and physical devices require separate qualification"
+  ],
+  "controlled": {
+    "core_total": 162,
+    "dot_send_adapter_cases": 29,
+    "turn_adapter_cases": 99,
+    "native_initial": "Initial15 had14passes and one empty-editor placeholder assertion failure. First84 had83passes and a structural empty AnnotatedString assertion failure; actual EditableText.text was empty. Final fixture compares its exact text; no production change.",
+    "native_final": {
+      "tests": 84,
+      "seconds": 128.373,
+      "failures": 0,
+      "focused_composer_seconds": 8.117,
+      "final_build_seconds": 16,
+      "core": 162
+    }
+  },
+  "handoff": {
+    "deja_revision": "capture.revision.0befbbae8cc24818aa6376f3e000e20c",
+    "normal_apk": "ChudBuild/artifacts/chud-0.1.64-debug.apk",
+    "evidence": "ChudBuild/artifacts/dot-send-0.1.64/receipt.json",
+    "guards": "Preserve the completed Dot Send guard and journal plus all historical guards. Never rerun producer/continuation."
+  }
+}

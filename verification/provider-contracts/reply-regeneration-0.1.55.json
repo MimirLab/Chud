@@ -1,0 +1,95 @@
+{
+  "version": "0.1.55",
+  "requirement": "R75",
+  "status": "native_retry_owned_Work_and_Chat_original_file_verified_partial_R75_share_pending",
+  "public_assets": [
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "status": 200,
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/931992.78cef88221.js",
+      "status": 200,
+      "sha256": "acd15718ff792ff02b92f05328af31c712ecd830dd9636fbff743414fb24983e"
+    }
+  ],
+  "source_mechanics": {
+    "eligibility": "rZzh.i: completed eligible final, original ordinary human prompt; excludes canvas/active approval/special managed image-generation paths",
+    "generation": "931992 bM / rZzh.h: resolve original reported model against live catalogue and original thinking effort; compatible current model fallback",
+    "constructor": "isVw.submitChatGPTRegeneration / MOll: existing conversation, original prompt parent, action variant, messages [], regeneration_source try_again, enable_message_followups true",
+    "purpose": "comparison_implicit when original raw prompt has one child, otherwise none; Chud admits only one unresolved foreground regeneration",
+    "hints": "rxj0.f(original non-search hints, rxj0.j(clientScope, conversation)); original search hint sets force_use_search; second f argument is consumer lockdown, not Work",
+    "resume": "PHCh.b retains resume token under original prompt provider ID, never the local operation UUID",
+    "service": "ordinary first-party startCompletionStream preparation/completion service; no new user input or alternate API account"
+  },
+  "native_contract": {
+    "target": "exact workspace/generation/conversation/head/reply, complete original source and prompt prefix, projected prompt file/tool metadata, reported generation, known message IDs and provider child count",
+    "permissions": "fresh full native target at Ready; fresh exact provider source/prompt/project/known IDs/count and COMPLETE stream status before Ready and after permission; common encrypted outbox commits UNKNOWN before permit",
+    "receipt": "first new nonoptimistic nonuser message ID; historical echoes do not count; immutable receipt retained",
+    "response_observations": "schema7 nullable encrypted response_ids, cumulative IDs bound by AES-GCM to scope/operation/original parent; bounded8192 IDs and8MiB ciphertext; schema6 first receipt remains usable",
+    "verification": "independent saved graph retains old source and prompt prefix/project; captured new response ID on new sibling at original prompt, no new user input, terminal final; retired early fragment may be replaced by later actually observed identity",
+    "presentation": "direct Retry control, original draft/cursor/model/files preserved; preparation status is local; Thinking and answer branch cutoff begin together on actual messages/qualified activity; final reply selected only after saved proof",
+    "recovery": "restore never posts; explicit READY retry/cancel; UNKNOWN or ACK checks only; explicit fresh graph review before Keep current closes local recovery without fabricated acceptance; view departure cannot grant/take over; Stop uses separate regeneration transport"
+  },
+  "controlled": {
+    "core_tests": 118,
+    "protocol_cases": 141,
+    "turn_protocol_cases": 97,
+    "native_status": "passed",
+    "native_cases": 34,
+    "native_seconds": 64.865,
+    "queue_schema_regression_cases": 7,
+    "queue_schema_seconds": 4.174,
+    "synthetic_screenshots": "Thinking and completed native fixtures visually inspected; independent draft cursor/model/file retained",
+    "final_clean_UI_cases": 2,
+    "final_clean_UI_seconds": 10.123
+  },
+  "library": {
+    "book": "Miro Samek, Practical UML Statecharts in C/C++, 2009",
+    "passage": "ce_6ede72192e8dcaa3c703672ed4bf1061",
+    "operative_characters": 1742,
+    "application": "Transform provider stream signals into typed regeneration events before dispatch; keep operation-specific qualification in one narrow adapter and common durable transitions in the existing scoped outbox."
+  },
+  "live": {
+    "work": {
+      "seconds": 25.486,
+      "dispatches": 1,
+      "no_new_user_input": true,
+      "exact_original_prompt": true,
+      "old_prefix_retained": true,
+      "project_retained": true,
+      "new_stream_identity": true,
+      "expected_reply": true,
+      "frozen_journal_finished": true
+    },
+    "chat_original_file": {
+      "seconds": 26.384,
+      "dispatches": 1,
+      "no_new_user_input": true,
+      "exact_original_prompt": true,
+      "old_prefix_retained": true,
+      "project_retained": true,
+      "original_file_token_answer": true,
+      "no_new_upload": true,
+      "new_stream_identity": true,
+      "frozen_journal_finished": true
+    }
+  },
+  "limits": [
+    "Share remains separate R75 work.",
+    "Special image/canvas managed retry, active approval, broader accounts/policies and physical-device behavior remain unqualified.",
+    "No verified conditional provider update; independent qualification rejects context changes rather than asserting atomic server isolation.",
+    "Full process restart during a live write is not established by synthetic recovery tests."
+  ],
+  "artifact": {
+    "versionCode": 56,
+    "versionName": "0.1.55",
+    "sha256": "9a983a0c9966e3541c22f6c22bf3505b07d85db10fcd1e7d716c1660faddfe51",
+    "build_lint_seconds": 122,
+    "temporary_probe_and_guard_absence": true,
+    "retained_original_signer": true,
+    "native_libraries_unchanged": 7,
+    "static_64bit_LOAD_RELRO_and_16KiB_ZIP_checks": "passed; physical ARM/16KiB runtime remains unqualified"
+  }
+}

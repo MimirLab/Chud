@@ -1,0 +1,13 @@
+--- a/android_jni/avifandroidjni/src/main/jni/libavif_jni.cc
++++ b/android_jni/avifandroidjni/src/main/jni/libavif_jni.cc
+@@ -90,6 +90,10 @@ bool CreateDecoderAndParse(AvifDecoderWrapper* const decoder,
+     return false;
+   }
+   decoder->decoder->maxThreads = threads;
++  // Chud's cap applies before container parsing/AV1 decoding, including coded
++  // images whose display aperture is much smaller. dav1d receives this limit.
++  decoder->decoder->imageSizeLimit = 16u * 1024u * 1024u;
++  decoder->decoder->imageDimensionLimit = 16384u;
+   decoder->decoder->ignoreXMP = AVIF_TRUE;
+   decoder->decoder->ignoreExif = AVIF_TRUE;
+ 

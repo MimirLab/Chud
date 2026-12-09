@@ -1,0 +1,87 @@
+{
+  "status": "partial_R75_native_source_actions_and_owned_live_save_remove_verified_retry_branch_share_pending",
+  "version": "0.1.53",
+  "requirement": "R75",
+  "public_assets": [
+    {
+      "asset": "931992.78cef88221.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/931992.78cef88221.js",
+      "status": 200,
+      "sha256": "acd15718ff792ff02b92f05328af31c712ecd830dd9636fbff743414fb24983e",
+      "matches_cache": true
+    },
+    {
+      "asset": "425075.12c7062a66.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/425075.12c7062a66.js",
+      "status": 200,
+      "sha256": "9cb4901cf876561514875ae0e13f0569d092c5f70c5146c625295489ad166014",
+      "matches_cache": true
+    },
+    {
+      "asset": "505159.e63f132417.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/505159.e63f132417.js",
+      "status": 200,
+      "sha256": "699a2cac5cb35442373ff8ec6a2fa1ad8624f382afd206ff0d46dbd57f85f250",
+      "matches_cache": true
+    },
+    {
+      "asset": "602065.f6edbd3cb2.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/602065.f6edbd3cb2.js",
+      "status": 200,
+      "sha256": "e7e74df8f5cff2114f8a57e1a570f146ceaa853d559fd35f90ac4e91f0060dd6",
+      "matches_cache": true
+    },
+    {
+      "asset": "109308.e6554cbd4b.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/109308.e6554cbd4b.js",
+      "status": 200,
+      "sha256": "97784b8cff4bcc4c470adae19a4407b5011922616c20344655ab9ce363911ae2",
+      "matches_cache": true
+    },
+    {
+      "asset": "405789.c3fb1282ac.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "status": 200,
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635",
+      "matches_cache": true
+    }
+  ],
+  "project_sources": {
+    "list": "GET /backend-api/projects/{g-p-id}/saves?limit=100[&cursor={opaque}] => items[id,conversation_id,message_id,title],cursor",
+    "add": "POST same base with {conversation_id,message_id} => saved source record",
+    "remove": "DELETE /backend-api/projects/{g-p-id}/saves/{save_id}; verify exact id no longer listed",
+    "eligibility": "Visible completed unhidden final assistant source; metadata.can_save===true. Same project as conversation. Fresh project.current_user_permission.can_write===true; potion and locked_chats types unsupported by public control. Public source also checks account capability; native relies on ordinary server-authorized route and explicit permission fields.",
+    "saved_identity": "Prefer final merged source chosen by first-party projection. Fragment/preamble/activity messages cannot create ordinary actions.",
+    "limits": "100 saved responses per project in public source. No observed server idempotency key. Unknown writes only read/review; known receipt IDs cannot change.",
+    "implementation": "Native direct Add/Remove, exact consumed source snapshot, separate encrypted UNKNOWN-before-grant journal, immutable receipt IDs, fresh project/ancestry/source preflight twice, all-page independent membership/removal verification, named pending-action strip and read-only/manual-review recovery."
+  },
+  "remaining_R75": {
+    "retry": "Distinct Chat/Work regeneration contracts. No ordinary next-message substitute. Research in progress; not implemented.",
+    "branch": "Observed first-party service branch POST /backend-api/conversation/new_branch with {conversation_id,message_id}; response.conversation supplies new graph. ClientThreadId is a separate local identity. Source request now located, implementation and durable receipt/unknown recovery pending.",
+    "share": "r9i9 has legacy share/create plus publication PATCH and modern share/post message_slice/prompt forms. Need choose exact platform mode contract and native preview/scope/recovery; not implemented."
+  },
+  "library": {
+    "source": "Tidwell, Designing Interfaces2e",
+    "handle": "ce_9fafc8e6dbcca9e5c0ad4de87332fef0",
+    "complete_indexed_characters": 1948,
+    "applied": "Conventional visible affordances and accessible direct actions; Add/Remove control beside reply, independent from overflow."
+  },
+  "checks_so_far": {
+    "core": "105pass",
+    "protocol": "22source+14new-chat+8project+75turn=119pass",
+    "native": "17distinct controlled cases across final17batch16passes1older readiness fixture failure44.284s and corrected3-case test-only rerun25.813s. Main APK unchanged. Eleven new source cases plus6existing startup/cache/creation/Send cases. Not one clean17case run.",
+    "initial": "Initial13batch12passes1picker display transition. Standalone old case pass11.569s, targeted3UI pass19.320s; final failure showed display-only wait was insufficient while async context save disabled the next chip. Readiness helper now waits for displayed AND enabled actions.",
+    "read_only": "Owned synthetic project:can_write=true,sources_compatible=true,1eligible reply,0sources/1page. No private bodies/IDs logged.",
+    "live": "One guarded production-controller cycle passed24.774s with1POSTattempt1DELETEattempt, independent exact reply membership and exact saved ID removal, both journal operations confirmed. No new model messages or prior producer replay.",
+    "build": "Final main/app-test build/lint48s, corrected test-only build/lint31s; retained signer; clean temp probes;16KiB ZIP/four64bit ELF checks;7native libraries unchanged."
+  },
+  "privacy": "Live source/guard/journal values remain outside checkout and build evidence; one synthetic save was removed by its exact newly confirmed saved ID. No other content was changed.",
+  "release": {
+    "versionCode": 54,
+    "sha256": "67b1f875299bc4fcdd9385144d0391efa49da913848922a060edab16b1f3a4e3",
+    "artifact": "ChudBuild/artifacts/chud-0.1.53-debug.apk",
+    "evidence": "ChudBuild/artifacts/reply-actions-0.1.53/receipt.json",
+    "installed": "retained emulator5566 -r; MainActivity top-resumed; no configuration/profile reset"
+  },
+  "deja_revision": "capture.revision.999514b1625b4e63a149945720517b6a"
+}

@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Chud</string>
+    <string name="chud_identity">Independent parody client for ChatGPT</string>
+    <string name="chud_mek_disclaimer">DIS AIN’T CHATGPT.\nJUST DA DIRTY, UGLY HARNESS.</string>
+    <string name="chud_mek_credit">OpenAI owns an’ runs ChatGPT. We just bolted da shell on.</string>
+    <string name="chud_service_credit">ChatGPT is owned and operated by OpenAI.</string>
+    <string name="chud_affiliation">Chud is an independent project, unaffiliated with and not endorsed by OpenAI.</string>
+    <string name="chud_parody">A cobbled-together chat harness, powered by WAAAGH! The scrap-metal shell is our creation. OpenAI supplies the ChatGPT service.</string>
+    <string name="chud_connection_explanation">Chud adds a native Android interface around your signed-in ChatGPT session. Messages and requested actions go to OpenAI’s service. Models, account features and limits come from your ChatGPT account. Chud’s developer does not own or operate ChatGPT or its backend.</string>
+    <string name="chud_sign_in_identity">OpenAI sign-in for Chud, an independent parody client.</string>
+</resources>

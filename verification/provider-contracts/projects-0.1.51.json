@@ -1,0 +1,61 @@
+{
+  "status": "native_startup_and_scoped_project_cache_verified_physical_and_shared_account_variants_pending",
+  "requirements": [
+    "R71",
+    "R72",
+    "R73"
+  ],
+  "public_source": {
+    "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+    "http_status": 200,
+    "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635",
+    "matches_cache": true,
+    "observations": "w7E5 sidebar query overrides ownedOnly false and walks all cursors. YCbu project-query options default ownedOnly false, although its lower-level helper defaults true. This identifies the ordinary UI behavior. Observed mechanics only; no provider implementation copied."
+  },
+  "requests": {
+    "projects": "GET /backend-api/gizmos/snorlax/sidebar?limit=25&owned_only=false&conversations_per_gizmo=0[&cursor={opaque}]",
+    "chats": "GET /backend-api/gizmos/{project}/conversations?limit=25&owned_only=false[&cursor={opaque}]",
+    "scope": "Ordinary first-party session; exact validated workspace and current session generation. Cookie changes or returned scope mismatch reject the result."
+  },
+  "consumed_fields": {
+    "projects": [
+      "items[].gizmo.gizmo.id",
+      "items[].gizmo.gizmo.display.name",
+      "cursor"
+    ],
+    "chats": [
+      "items[].id",
+      "items[].title",
+      "items[].gizmo_id",
+      "items[].is_archived",
+      "cursor"
+    ]
+  },
+  "native": "One directory serves drawer and project workspace. All folder pages are enumerated; each project retains its own loaded chat-page depth and opaque cursor. Cached snapshots remain visible during refresh. Failures retain last results and local retry; cycles remain explicit partial failures. Per-list jobs and generation/serial checks reject stale results and finalizers. Confirmed rename/archive observations update cached chats. A stable initial editor keeps text, focus, selection and input connection when adopted by the verified account; old account text does not cross a scope change.",
+  "cache": "AES-GCM encrypted schema1 list metadata in app-private no-backup storage; workspace/schema associated data, AtomicFile and cross-instance mutex, 8MiB encrypted-file bound. Cache hydration follows verified workspace identity and precedes refresh. No credential or conversation body is persisted here. Optional-cache failure does not invalidate usable live data. Cache is display state only.",
+  "read_only_evidence": "One independent retained-session read enumerated six available projects in one page. A separately rebuilt native directory matched their exact IDs and titles in memory. One selected project first page returned four chats and matched the native snapshot and cursor. Only counts and match flags were emitted; no names, IDs, bodies or screenshots entered evidence. No authenticated mutation.",
+  "verification": {
+    "core_tests": 98,
+    "javascript_adapter_cases": 8,
+    "final_native_synthetic_cases": 22,
+    "final_native_seconds": 56.89,
+    "earlier_read_batch_cases": 9,
+    "earlier_read_batch_seconds": 20.907,
+    "distinct_native_cases_across_runs": 23,
+    "first_batch": "Seven of eight passed; one UI fixture used an ambiguous duplicate text selector. Scoping it to workspace_landing passed. An intermediate clean21case run passed57.362s before final editor focus refinement. Final22case run has no failures."
+  },
+  "library": {
+    "source": "Kleppmann and Riccomini, Designing Data-Intensive Applications",
+    "handle": "ce_255fe14874cd9d93c8391dbe91307a01",
+    "read": "Complete 1925-character indexed passage; verified source version, not whole original book. Local client model as cached state, responsive view and asynchronous refresh informed the shared directory and retained snapshot tests."
+  },
+  "limits": "Physical-device and broader/shared-account acceptance, very large directory performance, initial chat-page prefetch and user-facing cache management remain separate work. This is not durable offline thread history. R74-R77 and broader R69 activity remain open.",
+  "deja": "capture.revision.d5e876265ba84c2e8c6d2c3c3d9f63da",
+  "artifact": {
+    "version": "0.1.51",
+    "versionCode": 52,
+    "sha256": "0846f65fb3e0008e3ec9972440c0c6508aa3c680f5b52a518db1b6186765a000",
+    "path": "${CHUD_BUILD_ROOT}/artifacts/chud-0.1.51-debug.apk",
+    "unchangedNativeLibraries": 7
+  }
+}

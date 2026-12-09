@@ -1,0 +1,23 @@
+# Attachment admission — 0.1.72/code73
+
+The existing native upload path accepts local files up to 20 MiB, but staging previously copied an input until EOF before checking whether it could be uploaded. A finite synthetic 21 MiB stream on installed 0.1.71 reproduced that gap: it was accepted and published. A much larger or nonterminating producer could consume storage with an unusable attachment. This is a local file-input/resource issue, not an observed credential leak or provider compromise.
+
+## Change
+
+`ComposerDraftStore.stage` now reads at most the remaining accepted bytes plus one probe byte. It rejects the first excess byte before encryption/writing. The existing `publishAttachment` finally block removes the partial directory; no new cleanup service or ledger is added. The limit uses the existing `LIBRARY_UPLOAD_MAX_BYTES`, rather than a second independent policy.
+
+Device-file selection reports how many files failed and explains Chud's current size limit. Camera/sketch staging uses the same typed failure and message. A successful later selection clears the error. Existing model/effort, other attachments and upload receipts stay intact. Library references do not copy local bytes and remain separate. Existing oversized staged records are not silently deleted or migrated. Zero-length staging retains its earlier behavior; uploading still requires at least one byte.
+
+No credential, provider request, remote retry, account scope, dependency, persistent schema or polling loop changes. This does not establish a total disk quota or interrupt a provider blocked inside an individual read. Larger/multipart uploads and broader storage management remain required product work; 20 MiB describes the current Chud path, not a universal ChatGPT account limit.
+
+## Applied reference and evidence
+
+The owner's Software Engineering library supplied Michael Nygard, *Release It!*, complete version-verified indexed passage `library:ce_04f96f4c314f1f6a0f8cf2dab0c985cb` (6,000 characters, read in contiguous ranges). Its failure-propagation and external-I/O discussion informed rejecting the unsupported body before it can exhaust storage, while preserving the rest of the draft. No exhaustive failure framework or circuit-breaker subsystem was added. This is a passage application, not a whole-book or figure-inspection claim. Broader library searches returned unrelated dependency/rate-limiter passages, which were not treated as support for a new rate limiter.
+
+Deja's complete upload-contract lesson `capture.revision.e9b0f3bcd8a54b75905192c9d75e6104` confirms the existing 20 MiB Chud scope and exact staged digest/receipt requirements. Its historical provider results were not counted as new verification. The existing source/body encryption and immutable upload checks remain in use; no donor code or runtime was copied.
+
+External evidence: `ChudBuild/artifacts/security-0.1.72/`. The old-build counterexample is `staging-counterexample-before.txt`, bound to the installed main/test APK identities. Three new boundary cases and seven existing store cases pass in 6.264s: excess input stops at 20 MiB + 1 byte without publication; prior attachments/model/unknown upload receipt survive; exactly 20 MiB round-trips with an independently computed fixed digest; rejected image staging leaves controls usable and a later small image succeeds. Existing encryption, account/draft isolation, legacy receipts, interrupted-copy cleanup and queue ownership remain covered by the same batch.
+
+Normal pinned JDK21 build passes core/debug/test/debug-lint/unsigned-release tasks in 101s. Core tests were up-to-date, so no new JVM count is claimed. Debug/release authority-source hashes, all 11 native libraries, permissions and components match 0.1.71. Both APKs pass static 64-bit ELF/RELRO and 16 KiB ZIP checks; release remains nondebuggable. The historical debug-only Compose fixture remains absent from release. The audit receipt records the final credential-pattern scan, which is not a general PII or security certification.
+
+Three existing native UI/file-selection/upload-recovery cases also pass in 50.979s, for **13 distinct native passes with no skips**. Version 0.1.72/code73 is installed in place and archived with the original signer/profile, seven known non-replay paths and three selected app-link domains retained; MainActivity is restored. No authenticated mutation, historical producer replay, credential/profile capture, uninstall or emulator reset occurred. Exact hashes and final scan are in `ChudBuild/artifacts/security-0.1.72/staging-receipt.json`. Durable attributed Deja handoff: `capture.revision.bc00caf0ea464566926ab75d6c7eac0a`.

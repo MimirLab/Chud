@@ -1,0 +1,7 @@
+{
+    global:
+        JNI_OnLoad;
+        Java_org_aomedia_avif_android_AvifDecoder_*;
+    local:
+        *;
+};

@@ -1,0 +1,109 @@
+{
+  "status": "native_controls_and_owned_project_create_send_verified_plugin_runtime_effect_and_physical_pending",
+  "version": "0.1.52",
+  "requirement": "R74",
+  "research": {
+    "public_assets": [
+      {
+        "asset": "903884.f651e584c6.js",
+        "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/903884.f651e584c6.js",
+        "status": 200,
+        "sha256": "64ebfb1f23cb042a15a588d17d630c76eed872515ca7e4aae1a23f65d24c50ea",
+        "matches_cache": true
+      },
+      {
+        "asset": "878089.4554b95553.js",
+        "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/878089.4554b95553.js",
+        "status": 200,
+        "sha256": "a10d766d8374a9b5d43b6dd11721e5ee3585a3b8d0bed5071c2f31d4a2bb75f2",
+        "matches_cache": true
+      },
+      {
+        "asset": "109308.e6554cbd4b.js",
+        "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/109308.e6554cbd4b.js",
+        "status": 200,
+        "sha256": "97784b8cff4bcc4c470adae19a4407b5011922616c20344655ab9ce363911ae2",
+        "matches_cache": true
+      }
+    ],
+    "create_project_asset": {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/async/587797.423c7c95fa.js",
+      "status": 200,
+      "sha256": "509c4ffeeffd4f2be76397299258a37e3ccfaa1d04e0ab10aa0bbd06c164f2b5"
+    },
+    "unused_general_project_dialog_asset": {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/async/783073.5e963a2b9c.js",
+      "status": 200,
+      "sha256": "fd65a83c3189cd5a75dadc72f7320f4fe6456bcc90b5d1302d5f361897333730",
+      "meaning": "Local/remote executor project dialog; not the ChatGPT project creation protocol. Keep these distinct."
+    }
+  },
+  "observed_contracts": {
+    "plugin_catalogue": "GET /backend-api/ps/plugins/installed?limit=1000&includeExtensions=true[&pageToken={opaque}], OAI-Product-Sku PROMPT_TEXT_AREA. Public remote catalogue default productContext chatgpt maps to this header. Browser URL helper MwLV uses /backend-api for chatgpt.com; CodexRequest is not a blanket /wham prefix.",
+    "plugin_fields": [
+      "id",
+      "name",
+      "enabled",
+      "status",
+      "release.display_name",
+      "release.interface.short_description",
+      "release.description",
+      "release.requires_local_executor",
+      "pagination.next_page_token"
+    ],
+    "plugin_submit": "Y86X assigns disabled_plugin_ids only for new tpp Work. Native frozen configuration and controlled final wire body verified, and one live native request with one exclusion completed. ServicePlugin.id/remotePluginId is the remote identity; derived name@marketplace is presentation only. Independent runtime tool-exclusion effects remain unqualified.",
+    "project_details": "GET /backend-api/gizmos/{project}?include_file_limits=true; consume raw gizmo.id, display.name, memory_scope, share_recipient, sharing.subjects, gizmo_snorlax_type, first_party_project_type and top-level hasSharingSubjects. Public wVX4/u4MG/kzV9 require ordinary private unshared project and reported non-project_v2 memory for Work. HTTP423 is a per-project lock, not a whole-account or schema failure.",
+    "create_project": "POST /backend-api/projects with {emoji:null,instructions:\"\",memory_scope:Work?\"global\":\"unset\",name:trimmed_1_to_50_UTF16_units,theme:null}. Consume response.resource.gizmo.id/display.name when error absent. One guarded owned synthetic creation used one grant and exact independent detail/directory verification. The provider has no observed idempotency key; UNKNOWN is committed locally before P and never retransmitted automatically.",
+    "project_send": "Freeze project before asynchronous uploads; transmit conversation_mode gizmo_interaction plus gizmo_id. Revalidate exact project eligibility and installed exclusions before Ready and after permission. Read saved graph gizmo_id before accepting new-conversation reconciliation. One guarded live native request independently verified selected project, exact input, terminal marker and project chat membership."
+  },
+  "verification": {
+    "core_build": "100 core tests pass. Final pinned JDK21 wrapper assemble/app instrumentation compile/lint passed in74s with original ANDROID_USER_HOME signer. Clean final native run and package evidence recorded alongside artifact.",
+    "native_storage": "Ten synthetic checks passed, comprising3new context storage tests and7existing ComposerDraftStore cases.",
+    "read_only": "Installed plugin catalogue:1page,10entries,10eligible,0local-only. Project details:6attempted,5matching IDs/titles and Work-eligible,1HTTP423 locked. No real names, IDs, private bodies, screenshots or credentials logged. No mutation attempted.",
+    "first_probe_failure": "Combined11-case run had10passes and1read failure because it aborted on first locked project. An adaptive per-resource status-only read then passed1case in10.079s and distinguished5valid project details from1HTTP423. Do not misclassify the lock as a projection mismatch.",
+    "native_controls": "Thirteen distinct initial cases verified after correcting one ambiguous drawer/modal selector: initial13 had12passes1fixture failure; corrected three UI cases passed25.847s. Ten non-UI initial passes include3context storage,3creation journal,3plugin catalogue and1encrypted turn config. Separate13-case regression passed20.355s:1freeze-before-upload,9project directory/editor,2startup/cache UI,1full native Send. New locked-resource case and clean release focused run recorded separately.",
+    "authenticated_creation": "One synthetic owned project creation passed6.720s: one permission, qualified receipt, exact ID/title fresh readback, Work eligibility and directory membership. No prior producer rerun.",
+    "authenticated_send": "One native Work request passed24.321s: immutable project/exclusion snapshot, exact input/expected terminal marker saved under same project, and project chat membership. Plugin runtime availability not inferred from the response text.",
+    "diagnostics": "One initial adapter expectation incorrectly wanted E409 for a malformed resource identity; production rejects it as E-2, separately from account changes. One rejected update used omitted ANDROID_USER_HOME and changed debug signer; installs failed, old installed tests were excluded. Complete staged environment/certificate comparison preserved profile. Temporary live probe compile used nonexistent block.text, corrected to displayText before any send attempt."
+  },
+  "library": [
+    {
+      "source": "Jenifer Tidwell, Designing Interfaces2e",
+      "handle": "ce_9a19d70d78885a660ae3870b12217c31",
+      "read": "Complete1983character indexed Alternative Views passage, source version verified. Preserve selections, uncommitted edits and location while changing views; applies to project/plugin pickers without replacing the draft."
+    },
+    {
+      "source": "Ian Gorton, Foundations of Scalable Systems",
+      "handle": "ce_8e0842b5bd715862d162f678e4e6323c",
+      "read": "Complete1853character indexed passage, source version verified; a timeout cannot distinguish no execution from a lost successful response, and safe retry needs server idempotence. Applied separate durable UNKNOWN/receipt/readback states and tests; no invented provider idempotency field."
+    }
+  ],
+  "remaining": [
+    "Independent backend/runtime plugin exclusion effect, beyond source/request acceptance",
+    "Other accounts and project policies, shared/project-only/locked creation variants, concurrent-client creation and physical-device qualification",
+    "Broader structural parity remains tracked under R04/R69/R75-R77 and the full requirements ledger; this release is not project completion."
+  ],
+  "implementation": [
+    "Native Home Project/Files/Plugins chips; searchable available-project picker, create/select/clear, file action panel and account plugin toggles. Hide context controls in reader. Keep text/model/effort/files at original draft.",
+    "ComposerNewChatContext separately encrypted with workspace-bound associated data; immutable queue/draft snapshots retain it. Send copies project/exclusions before uploads and persists them in existing encrypted journal configuration with legacy null compatibility.",
+    "Project capabilities optionally extend encrypted schema1 display cache; HTTP423 locks only the affected row. PluginCatalog atomically replaces complete in-memory all-page inventory, rejects cursor cycles and late scope responses, and keeps old complete data on refresh failure.",
+    "Native project form uses separate AtomicFile/Keystore encrypted per-workspace journal. READY/UNKNOWN/RECEIPT/CONFIRMED/RESOLVED plus refusal/local cancellation/manual-review phases; cross-instance mutex gives one durable claim. Unknown creation is directory review only, known receipts are independently checked by exact ID, selection can retry without POST.",
+    "Production turn adapter preflights exact project compatibility and installed plugin IDs twice, prohibits overrides on existing conversations/edits/steering/questions/queue, and loads plugin helper chunk878089 explicitly. Cached metadata supplies no dispatch authority."
+  ],
+  "release": {
+    "versionCode": 53,
+    "versionName": "0.1.52",
+    "sha256": "9ec63fdfa4385ec0604b9c7f4d4295cb26e51c5e7d6d2df6b8cac7980542237d",
+    "artifact": "ChudBuild/artifacts/chud-0.1.52-debug.apk",
+    "evidence": "ChudBuild/artifacts/new-chat-0.1.52/receipt.json",
+    "native_distinct": 27,
+    "final_clean_cases": 10,
+    "final_clean_seconds": 36.922,
+    "signer_matches": true,
+    "probes_absent": true,
+    "native_libraries_unchanged": 7,
+    "zip_16k_and_static_elf_checks": true,
+    "installed": "retained emulator5566; MainActivity top-resumed; no reset"
+  },
+  "deja_revision": "capture.revision.1d6f40624088411e9a140af1283d6f8b"
+}

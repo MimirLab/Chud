@@ -1,0 +1,86 @@
+{
+  "status": "foreground_native_queue_and_one_guarded_live_ready_continuation_verified_broader_coverage_open",
+  "requirement": "R17",
+  "intent": "Explicit Queue retains a distinct future-send intent. Steer remains an independent active-task instruction. Queue must not invent the future reply parent or reuse an uncertain transmission as a new request.",
+  "provider_send": {
+    "transport": "Existing nonvisual first-party startCompletionStream using the ordinary signed-in session",
+    "request": "After the predecessor is independently complete and scope/branch/model/files are rechecked, freeze a new operation ID, exact parent_message_id, text and configuration in the existing native Ready/permission outbox.",
+    "remote_queue_endpoint": "No ChatGPT web-session enqueue endpoint has been qualified. Do not treat shared desktop/app-server queue code or a preparation callback as such an endpoint."
+  },
+  "public_source_observations": [
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635",
+      "qualification": "Fresh public HTTP200 bytes match the cached immutable asset.",
+      "observations": "G6xM has Queue/Steer labels. f4ql invokes a host turn coordinator, queued-message ownership and preparation. MOll's prepareQueuedDraft callback calls SZi8.f with afterCompletion; that callback alone does not establish enqueue/dispatch semantics. Existing MOll/r3oB ordinary Send and steerCompletion retain their previously qualified separate contracts."
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/505159.e63f132417.js",
+      "sha256": "699a2cac5cb35442373ff8ec6a2fa1ad8624f382afd206ff0d46dbd57f85f250",
+      "qualification": "Fresh public HTTP200 bytes match the cached immutable asset.",
+      "observations": "wkUO uses host-bridge queuedFollowUps storage and a navigator lock. UKNo supplies account availability, queued send locks, ownership, replay admission and automatic-execution gating for a host runtime. These are mechanics to study, not permission to substitute a connected-computer API for the ChatGPT session."
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/602065.f6edbd3cb2.js",
+      "sha256": "e7e74df8f5cff2114f8a57e1a570f146ceaa853d559fd35f90ac4e91f0060dd6",
+      "qualification": "Fresh public HTTP200 bytes match the cached immutable asset.",
+      "observations": "eRBV/JDOG coordinate queued messages, preparation, explicit send-now, removal, ownership and accepted-history checks. Shared host workflows are distinct from an authenticated ChatGPT-web queue capability proof. No donor implementation is copied."
+    }
+  ],
+  "probe_limits": "A read-only CDP flag check of the running app's four same-origin read surfaces found no full provider-runtime link on those documents. This is not evidence of queue-feature absence on the hydrated website. The ephemeral adb forward was removed. No account values, conversation URLs, credentials or hidden bodies were printed or captured.",
+  "native_design": {
+    "ownership": "Chud owns queue storage and scheduling. UI must distinguish device-retained queueing from provider acceptance and must not promise remote delivery while Chud is inactive.",
+    "attachment_snapshot": "Before clearing the originating draft, publish a queue-owned encrypted snapshot at the same authenticated origin. Immutable ciphertext bodies/metadata can use private hard links with bounded copying fallback. Upload checkpoints must be independent. Preserve names, digests, exact Library identities, configuration and ordering. Failed/cancelled snapshots retain the original draft.",
+    "queued_vs_staged": "A queued draft has no future parent. Bind it once after fresh predecessor completion and branch proof. The queue-to-outbox handoff needs one durable transaction or an equivalent independently recoverable immutable identity, not a delete-then-stage gap.",
+    "recovery": "Unknown dispatch/acceptance blocks dependent sends and is reconciled by reads, never blind retransmission. Existing ordinary READY recovery must not acquire automatic-send authority from queue code. Queue authorization and binding require explicit persisted provenance.",
+    "scope": "Account/workspace, predecessor operation or exact remote prompt/task, original ancestry, model/effort/files and the current session generation must be checked. Another conversation, sibling branch or similarly named file cannot supply authority.",
+    "controls": "Preserve deliberate pause/cancel/edit/order intent. Cancellation after possible dispatch cannot be presented as cancellation of an unsent queue item. Stop must not unexpectedly start another task.",
+    "remaining": "In-place queue editing, background delivery, full process-restart/live edge coverage, retention management and physical-device qualification remain open. Foreground ordering, frozen snapshots, durable queue/outbox binding, native controls and read-only uncertain recovery have synthetic verification."
+  },
+  "applied_library": [
+    {
+      "reference": "ce_c688abb9f9db8e8d9fb8017d781c5190",
+      "source": "Roberto Vitillo, Understanding Distributed Systems",
+      "complete_indexed_characters_read": 1883,
+      "application": "Review coordinator crash windows and semantic ownership before dispatch. A timeout can duplicate effects if the receiver has no deduplication guarantee; queue code cannot assume one."
+    },
+    {
+      "reference": "ce_98a392764ca2e8c486d890269655e81c",
+      "source": "Ian Gorton, Foundations of Scalable Systems",
+      "complete_indexed_characters_read": 1826,
+      "application": "Bind identity and state atomically. Do not claim endpoint idempotency from a client-generated UUID."
+    }
+  ],
+  "owner_steering": "Complete current queue work before R69 provider-visible nested activity parity/Thinking/Worked timing and R70 phone-width table usability. Private screenshot examples remain outside the checkout and build evidence.",
+  "verification": {
+    "core_tests": 90,
+    "protocol_replay_cases": 64,
+    "native_batch_tests": 50,
+    "native_batch_seconds": 121.449,
+    "native_log": "ChudBuild/artifacts/queue-0.1.48/native-regressions.log",
+    "native_receipt": "ChudBuild/artifacts/queue-0.1.48/native-receipt.json",
+    "ui": "Native composer queue/inspect/pause/resume completed-parent send passed. Synthetic paused panel was captured and visually reviewed outside checkout.",
+    "informative_failure": "The queued row was durably saved but the panel returned on unobservable scope fields before subscribing to any state. Reading observable queue readiness before that return made cold restoration recompose the panel. The full native UI case now passes.",
+    "live": {
+      "original": "Original Work request was dispatched once, acknowledged and independently completed. Queue intent was saved while its stream was alive.",
+      "initial_failure": "The temporary test wrapper incorrectly required NativeTurnSession.completed to retain the prior operation after send had cleared it. That assertion stopped the follow-up before live transport Ready; the probe timed out after315.215seconds. The original guard and frozen BOUND/READY intent were preserved.",
+      "read_only": "A separate exact-operation probe verified completed predecessor, frozen parent, COMPLETE status and the full production preflight while throwing at Ready before permission. Passed8.801seconds; journal remained READY.",
+      "continuation": "A separately guarded one-shot continuation resumed that same bound operation with its original configuration. Passed21.515seconds; independent saved graph confirmed exact parent/input and expected final marker. Two remote submissions total; no producer replay, replacement enqueue or replacement operation.",
+      "private_retention": "Main and continuation guards, native-queue-probe.db and all composer snapshots remain on emulator; private logs/source outside checkout. Read probe requires READY and is historical after completion."
+    },
+    "artifact": {
+      "version": "0.1.48",
+      "versionCode": 49,
+      "sha256": "ecb76776d9a8f6da36c8ce268fbc97e6f35981afc725eca72ed370f84df1cd55",
+      "path": "ChudBuild/artifacts/chud-0.1.48-debug.apk",
+      "audit": "JDK21 pinned wrapper build and lint pass; signature and16KiB ZIP/64-bit ELF LOAD/RELRO checks pass. All7 native-library bytes unchanged from0.1.47. Both final APKs omit temporary queue probes and private guards."
+    }
+  },
+  "build_probe_sources": {
+    "temporary": "Source and init script outside checkout. Initial AndroidSourceSet.java directory registration omitted Kotlin probe despite a passing build. Explicit compileDebugAndroidTestKotlin source input was verified present in test DEX before running. No authenticated producer was executed until it was present.",
+    "official_context": "https://developer.android.com/build/migrate-to-built-in-kotlin",
+    "final_requirement": "Build without the temporary init script and verify temporary class and guard-path absence in both APKs."
+  },
+  "deja_native": "capture.revision.f49c864e576f4b4296a5713f777605c0",
+  "deja_live_release": "capture.revision.36b78a18a12c4c2d97d57d898e884e0a"
+}

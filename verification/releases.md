@@ -1,0 +1,40 @@
+# Releases and updates
+
+Public repository: https://github.com/MimirLab/Chud
+
+The first public testing release is [v0.1.73](https://github.com/MimirLab/Chud/releases/tag/v0.1.73). Install `Chud-0.1.73.apk` on Android14 or newer. Later public builds retain this release signing identity. Developer/debug installations use a different certificate; preserve their existing profiles and local data when testing a public build on a separate phone.
+
+## Signing and verification
+
+Release certificate SHA256:
+
+```
+3524ee2cd21edbb56b4f5dede59c6a3565ca4387d1ff679a74abed459fdf073a
+```
+
+Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA256SUMS` in that download directory. Android SDK `apksigner verify --print-certs Chud-0.1.73.apk` checks the signature and displays the certificate digest above. APK checksums change with each build; the signing identity remains stable.
+
+The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
+
+## Repeatable update procedure
+
+1. Update the app version and finish the feature-specific verification. Refresh README capabilities, synthetic screenshots, the guide and release notes for the behavior that ships. Keep the main page's Mek voice and technical instructions plain.
+2. Build with the pinned JDK21/wrapper and prepared native toolchain using `bash scripts/staged-gradle.sh :app:clean :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease`. Keep caches, private accounts, live captures and raw research outside source publication inputs.
+3. Sign the unsigned release with `bash scripts/sign-release.sh "$CHUD_BUILD_ROOT/outputs/app/outputs/apk/release/app-release-unsigned.apk" "$CHUD_BUILD_ROOT/artifacts/releases/vVERSION/Chud-VERSION.apk"`. The PKCS12 key uses the store password for its key password. Supplying the same one-line password file twice makes apksigner consume a nonexistent second line, so the helper supplies the store password once.
+4. Verify signature/certificate, nondebuggable manifest, native ELF/ZIP16KiB alignment and packaged notices. Generate `SHA256SUMS` from the exact signed download. Run `scripts/audit-publication.py` on that APK and create the source candidate through its exporter. Review content and all images as well as pattern results.
+5. Commit exactly the admitted source candidate files. Tag the matching commit. Create a draft GitHub release, attach the signed APK and checksum file, verify the assets, then publish it with the intended early-testing/stable designation. Check anonymous repository/release access and download the published APK to compare its digest.
+6. Record the tag, commit, APK/certificate digests, build/tests, source audit and remaining qualifications in external evidence. Keep account access and uncertain-operation receipts intact. Public issue forms support feedback; security reports use GitHub private vulnerability reporting.
+
+## Initial testing scope
+
+The clean launch build packages dependency notice texts and the existing0.1.73 app. The retained account's credentials, raw research packets, local configuration, private signing materials and emulator/profile data are excluded from publication. Screenshots are copied only from synthetic fixture scenes and reviewed before inclusion. Source-license selection remains deferred by the owner.
+
+Applied owner Software Engineering library reference: Thomas/Hunt, *The Pragmatic Programmer*,20th Anniversary Edition, complete version-verified1729-character passage `ce_351c3c914ce390c052fb64224418fad9`. Its repeatable build/release and version-control guidance informed the checked-in signing helper, exact-source staging, tagged artifact verification and update procedure. Android's [apksigner documentation](https://developer.android.com/tools/apksigner) and GitHub's [release documentation](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) supplied the current tool contracts.
+
+Release checks provide scoped evidence. The [security review](security.md), [requirements](requirements.csv) and operation ledger retain broader qualification work. This early testing release invites ongoing device/account feedback.
+
+## Launch verification — v0.1.73
+
+The clean pinned build passes in129s. Two fresh native batches on the clean debug companion complete five visual/first-run cases and five chat/credential cases plus the existing debug-OS DevTools skip. The signed release has application ID `app.chud.android`, versionCode74, Android minimum34 and no debuggable application flag. Signing adds only signature metadata to the unsigned release payload. Native ELF/ZIP16KiB checks and source/APK publication controls pass.13invented-canary publication cases include signing-password/PKCS12 admission rejection. Physical-device and authenticated account variants retain their separate qualifications.
+
+The initial signing attempt read the same one-line password file twice and failed before creating a qualified download. The helper now lets the PKCS12 key use the store password and subsequent signature verification succeeds. A clean debug rebuild changed one DEX member as well as adding dependency notice assets, so prior binary equivalence was not assumed; the native checks were repeated. The exact public commit, artifact digests, source candidate and downloaded asset verification are retained outside the checkout under `$CHUD_BUILD_ROOT/artifacts/github-0.1.73/`.

@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a problem in Chud
+body:
+  - type: markdown
+    attributes:
+      value: "Use synthetic examples. Keep credentials, private chats and personal files out of this public report. Security issues belong in private vulnerability reporting."
+  - type: input
+    id: version
+    attributes:
+      label: Chud version
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+    validations:
+      required: true

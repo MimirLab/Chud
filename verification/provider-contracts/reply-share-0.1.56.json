@@ -1,0 +1,158 @@
+{
+  "version": "0.1.56",
+  "requirement": "R75",
+  "status": "native_two_scope_share_owned_synthetic_text_verified_temporary_links_removed_broader_R75_qualification_open",
+  "public_assets": [
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/109308.e6554cbd4b.js",
+      "status": 200,
+      "sha256": "97784b8cff4bcc4c470adae19a4407b5011922616c20344655ab9ce363911ae2"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/50536.3e4de24698.js",
+      "status": 200,
+      "sha256": "8e417ab7b830848a4f3f0f04e650de2dfdb0b1bca6202a5a906e42102d7189db"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/931992.78cef88221.js",
+      "status": 200,
+      "sha256": "acd15718ff792ff02b92f05328af31c712ecd830dd9636fbff743414fb24983e"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/848904.36629e2dfc.js",
+      "status": 200,
+      "sha256": "3c8c14a44bba364f25a958b8aacd29f583351ee49a6bd48d3f29fc2223a82674"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "status": 200,
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/async/28554.0e65771521.js",
+      "status": 200,
+      "sha256": "e301fd012bdb346b2d7cac09359055557a5a7a55ac706ea22070d1ddd18ae521"
+    }
+  ],
+  "source_mechanics": {
+    "reply": "JvrD bQ -> gBv5 -> r9i9.d -> POST /share/post attachments_to_create [{conversation_id,kind:message_slice,message_ids:[actual provider IDs]}]; this is a response post, not the conversation endpoint",
+    "conversation": "tNq4.e current native/copy path POST /share/v2/create {conversation_id,current_node_id:provider-message,is_anonymous:true}; legacy r9i9.i/h /share/create plus publish PATCH is a distinct lifecycle, not used here",
+    "post_read": "SQeA GET /share/post/resolve/{id}; GigQ projects message_slice/deep_research/media_generation messages to a read-only graph. Chud retains separate post ID namespace and /s route, suppresses creator/profile fields from the native packet.",
+    "asset": "Public xqlV/Q6bL mechanics resolve exact file IDs with post_id through /files/download/{file}; never use post IDs as shared conversation IDs. Post sandbox links without an explicit qualified file receipt stay unavailable.",
+    "proof": "Freeze complete original prefix plus title, body-only public prefix, exact selected reply parts and projected source. Separate first-party mutation transport keeps primary native reads free at Ready. Scope/generation/view/dialog guard; encrypted UNKNOWN before P. Checkpoint minimal returned ID before validating/distributing URL. Independent exact post body/audience or conversation list identity/audience/public snapshot/body proof enables canonical link. No automatic Android share sheet.",
+    "manage": "Current async28554/sPCu: GET /share/posts/mine limit10 with cursor for posts; GET /shared_conversations order created for conversation links; exact DELETE /share/post/{post_id} or /share/{shared_conversation_id}. All-links deletion is a distinct operation and is not used.",
+    "lazy_asset_resolution": "Runtime633146.u uses assets/async for non-preloaded chunks. An initial28554 ordinary assets path returned404; the runtime-specified async path returned200 and matched the inspected source.",
+    "cleanup": "A deletion has a new operation ID, bound creation operation, exact typed receipt and scope; owner-list reads before/after P, no blind repeat. New synthetic producer records prior owned-ID hashes and never removes a preexisting returned identity.",
+    "public_normalization": "Keep frozen original raw prefix and intent. Fresh original must still qualify. Only absent/null author.name representation is normalized for public readback; named authors/roles/content/metadata changes still fail."
+  },
+  "library": {
+    "reference": "Jenifer Tidwell, Designing Interfaces 2e (2010)",
+    "passage": "ce_c7388e71cd933d7c3bcbab5c7ccc0dc6",
+    "operative_characters": 1934,
+    "source_version_verified": true,
+    "application": "Native review/preview with scope choices, cancel before permission and separate explicit creation versus distribution; local progress indicator during preparation."
+  },
+  "current_help": {
+    "url": "https://help.openai.com/en/articles/7925741-sharing-conversations-and-scheduled-tasks-in-chatgpt",
+    "checked": "2026-12-07",
+    "application": "Current policy includes supported files/images and managed-workspace later messages. Removed stale private-file promise from older asset UI strings. Preview includes title and attachment cards; audience stays explicit."
+  },
+  "controlled": {
+    "core_tests": 123,
+    "reply_share_protocol_cases": 49,
+    "post_asset_protocol_cases": 16,
+    "existing_turn_and_context_protocol_cases": 141,
+    "existing_generated_file_protocol_cases": 37,
+    "existing_posted_attachment_protocol_cases": 36,
+    "existing_embedded_image_protocol": "passed",
+    "native_first_batch": "12/13; ambiguous UI selector fixed to preview ancestor, not weakened",
+    "native_cases": 31,
+    "native_seconds": 107.256,
+    "synthetic_preview_images": "Final clean native compact preview/link screenshots visually inspected",
+    "prior_native_regression_cases": 23,
+    "prior_native_regression_seconds": 68.079
+  },
+  "live": {
+    "preparation": {
+      "seconds": 14.106,
+      "share_scopes": 2,
+      "ready_callbacks": 2,
+      "primary_read_inside_callback": true,
+      "permission_grants": 0,
+      "publication_posts": 0,
+      "unchanged_original": true
+    },
+    "publication": "both_scopes_verified_using_one_creation_each_and_exact_new_identity_cleanup",
+    "reply_publication": {
+      "seconds": 43.949,
+      "creation_grants": 1,
+      "creation_dispatches": 1,
+      "exact_snapshot": true,
+      "audience": true,
+      "new_identity_not_preexisting": true,
+      "removal_grants": 1,
+      "removal_dispatches": 1,
+      "public_unavailability_and_owner_absence": true,
+      "unchanged_original": true,
+      "guard_status": "VERIFIED_REMOVED"
+    },
+    "conversation_publication": {
+      "creation_dispatches": 1,
+      "receipt_retained": true,
+      "state": "initial_UNKNOWN_later_same_receipt_CONFIRMED",
+      "independent_verification": "initial null/absent author.name mismatch; exact retained receipt reconciled without another creation",
+      "removal_attempted": true,
+      "producer_replay_forbidden": true
+    },
+    "conversation_read_diagnosis": {
+      "seconds": 7.482,
+      "private_original_unchanged": true,
+      "owned": true,
+      "public": true,
+      "exact_final_identity": true,
+      "message_counts": [
+        4,
+        4
+      ],
+      "audience": "public",
+      "difference": "Every public author omitted the name key present as explicit null in the private source; bodies/channels/recipients matched.",
+      "publication_replayed": false
+    },
+    "conversation_reconciliation": {
+      "seconds": 26.193,
+      "creation_posts": 0,
+      "original_frozen_intent_and_receipt_unchanged": true,
+      "independent_public_snapshot": true,
+      "new_removal_grants": 1,
+      "new_removal_dispatches": 1,
+      "public_unavailability_and_owner_absence": true,
+      "original_unchanged": true,
+      "continuation_guard_status": "VERIFIED_REMOVED"
+    },
+    "conversation_normalized_read": {
+      "seconds": 7.96,
+      "same_known_receipt": true,
+      "original_unchanged": true,
+      "qualified_null_author_name_comparison": true,
+      "publication_posts": 0
+    }
+  },
+  "limits": [
+    "Qualified owned Work-derived synthetic text in a personal account, both share scopes. Broader rich/account/policy variants and physical devices remain open.",
+    "General shared post types such as scheduled tasks and unsupported widgets remain explicit unavailable states.",
+    "Post sandbox-path-only downloads remain unavailable until their exact route is qualified.",
+    "Native share update/removal management UI, managed-workspace/rich live variants and physical-device qualification remain open; R75 not complete. Exact deletion transport was qualified only for these controlled temporary-link cleanups."
+  ],
+  "versionCode": 57,
+  "apk_sha256": "99c5ae2f8b8f124fb2600ab69bb26233c46a971dec60bad96d06a8fc432f7758",
+  "release": {
+    "build_core_lint": "passed in40seconds",
+    "temporary_probes_absent": true,
+    "static_alignment_passed": true,
+    "native_libraries_unchanged_from": "0.1.55",
+    "physical_ARM_16KiB_runtime_qualified": false,
+    "installed_in_place": true,
+    "native_main_top_resumed": true
+  },
+  "deja_revision": "capture.revision.1a84401430e14be490585869899d58d3"
+}

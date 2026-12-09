@@ -1,0 +1,38 @@
+{
+  "purpose": "Chat and Work prompt edit contract qualification; first-party pure constructors and native frozen operation identity",
+  "observed_date": "2026-12-07",
+  "assets": [
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/505159.e63f132417.js",
+      "sha256": "699a2cac5cb35442373ff8ec6a2fa1ad8624f382afd206ff0d46dbd57f85f250"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/517994.8448364d8a.js",
+      "sha256": "dc39c86a2a7f68a254da552eda6f34282493f936bce4e0fd9934e6c049b5f818"
+    }
+  ],
+  "modules": {
+    "aZoZ": "Chat candidate and original parent; excludes targeted replies and big paste",
+    "a1Qm.a": "Pure edited user-message construction retaining supported attachments and media",
+    "o8z7": "Chat submit uses original parent; Work follows a separate edit/retry flow; do not infer identical semantics",
+    "SZi8": "Edit preparation freezes original parent and updated prompt"
+  },
+  "action": "next",
+  "identity": "new durable operation UUID; never reuse the edited source ID",
+  "work_edit": {
+    "mode": "WORK_FOLLOWUP",
+    "origin": "tpp",
+    "submission_parent": "exact original user node ID; node ID must equal provider message ID",
+    "original_parent": "retained separately for unchanged-source validation",
+    "head": "must still equal freshly read current_node before Ready; a changed head requires review",
+    "message": "new durable operation UUID with constructor-produced content/media; selected Work model and effort remain explicit",
+    "system_hints": "Work edit controller invokes edited-message constructor without Chat system hints",
+    "unconfirmed": "optimistic steering inputs and unconfirmed-send retry path remain unsupported"
+  },
+  "implementation_note": "The standard conversation route also contains a disabled Work-edit callback. Helper presence alone is not evidence of enabled UI or backend support. Chud qualification used one guarded owned Work text edit and independent saved graph/reply readback.",
+  "evidence": "Initial operation remained READY without dispatch; a permission-withheld preflight reached Ready; one explicit continuation of that same operation saved the expected parent, terminal marker and unchanged old branch. Not a claim of backend deduplication or every Work capability."
+}

@@ -1,0 +1,78 @@
+{
+  "status": "native_tree_clock_and_owner_example_projection_verified_broader_activity_formats_open",
+  "requirement": "R69",
+  "public_assets": [
+    {
+      "asset": "405789.c3fb1282ac.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "http_status": 200,
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635",
+      "matches_cache": true
+    },
+    {
+      "asset": "505159.e63f132417.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/505159.e63f132417.js",
+      "http_status": 200,
+      "sha256": "699a2cac5cb35442373ff8ec6a2fa1ad8624f382afd206ff0d46dbd57f85f250",
+      "matches_cache": true
+    },
+    {
+      "asset": "801562.413c82a97d.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/801562.413c82a97d.js",
+      "http_status": 200,
+      "sha256": "1fe516e4a24fe6ffc847bb358118aaf0f4c15c0eb7c044078ee1f00ee9984719",
+      "matches_cache": true
+    },
+    {
+      "asset": "800867.c61eeebb64.js",
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/800867.c61eeebb64.js",
+      "http_status": 200,
+      "sha256": "78e6a55075c34eccd485340cf8b30faf0dce3f3cf12b07c6da7bcbbc5ffbf14a",
+      "matches_cache": true
+    }
+  ],
+  "contracts": {
+    "observed_owner_example": "Read only the uniquely title-matched owner example through the ordinary retained session. No body, ID, filename or account value was copied into evidence. First shape read passed5.208seconds; detailed shape read passed4.561seconds.",
+    "observed_display": "Three dil_v2_reasoning.appData display messages contained11 labeled entries:5connector_call and6web_search. Qualified keys include id/type/label/isActive and connectorId/toolName or queries/resources. Current prechange parser discarded connector_call; work_activity was absent in this example.",
+    "observed_timing": "The example supplied numeric metadata.finished_duration_sec, reasoning_start_time and reasoning_end_time. R2pa consumes these exact fields; provider reasoning interval takes precedence over summed finished durations. Native clocks retain one complete timing snapshot per source to avoid counting revisions twice.",
+    "display_tree": "Each qualified display summary owns its item rows. Preserve human labels and explicit containment; retain connector/tool/call/thread IDs in secondary details. Agent path display derives a readable final path component and does not substitute opaque IDs for titles.",
+    "additional_work_schema": "Public LWSY exposes metadata.work_activity.groups with group_id/items and item_id/kind/count/status/connector; summary derives from the declared visible thought summary, suitable assistant display text or reasoning_title. This is a separate source-observed format; it was not the owner-example cause and is not yet implemented in this increment.",
+    "visibility": "Only declared display summaries/preambles and qualified display items enter activity. Raw thought content/analysis and unqualified tool result bodies stay absent. Marked is_thinking_preamble_message text remains activity even without a commentary channel, without ordinary reply actions.",
+    "rendering": "Thinking while active; Worked and provider timing on completion; unknown ending does not invent completed work. Native inline expandable groups, state-preserving disclosure, readable operation titles, tree guides and secondary inspection replace the old flat card. UI and full regression qualification are pending."
+  },
+  "applied_library": [
+    {
+      "handle": "ce_2c499c5ea3e70798034fae2134572b67",
+      "source": "Jenifer Tidwell, Designing Interfaces, second edition2010",
+      "complete_indexed_characters_read": 1953,
+      "application": "List Inlay/Accordion guidance informs in-place disclosure and maintaining context while examining nested operations. Not a whole-book read or copied implementation."
+    }
+  ],
+  "deja_research": "capture.revision.f73367eda48d44dd853ff34e02a0b3d4 supports prior version1 search projection and source-scoped snapshot/retraction mechanics; the current increment extends its qualified variants.",
+  "limits": "The owner-example connector/timing/preamble/nested tree paths are qualified. Additional work_activity format, richer inputs/results and broader variants, full live-stream timing edge cases and physical-device coverage remain open. R70 phone tables follow this increment; full project remains active.",
+  "verification_in_progress": {
+    "core_tests": 98,
+    "initial_native_ui_and_stream_tests": "4 passed in21.171seconds before final visibility/retraction fixtures",
+    "broad_batch": "53 cases in135.26seconds:52passed,1queue UI viewport wait failed. Native data/read comparison passed all5connector projections with readable nested labels and a provider-reported clock. Queue fixture now waits for saved graph and explicitly scrolls its lazy transcript; targeted rerun in progress.",
+    "read_comparison": "Production parser projected all5connector_call entries from the uniquely owner-identified source, with nonempty labels and nested group depth. Numeric work clock available. Only counts/field names/booleans were emitted, not source bodies/IDs.",
+    "visibility": "Core and live native fixture now cover hide_all suppression and retraction, scoped per source, without reclassifying progress as a reply."
+  },
+  "verification": {
+    "core_tests": 98,
+    "native_read_distinct_passed": 55,
+    "receipt": "ChudBuild/artifacts/activity-0.1.49/native-receipt.json",
+    "batch": "53cases135.26seconds:52passed, one lazy viewport wait failed; corrected targeted3case rerun16.629seconds passed and added2scope cases. Not a single clean55test run.",
+    "owner_read": "Production parser retained all5connector operations from the uniquely matched example with readable labels and explicit group nesting; reported clock present. No body/IDs/account values exported. No authenticated mutation occurred in this increment.",
+    "synthetic_ui": "tree-dark.png visually reviewed outside checkout. Native fixture holds completion while checking intermediate/revised activity, hide-all/retraction and connector display. No ordinary reply actions on progress.",
+    "build": "JDK21 pinned wrapper final build/lint passed65seconds; retained signer,16KiB ZIP and four64-bit ELF LOAD/RELRO checks pass; all7 native library bytes unchanged; private probes absent from final app/test APKs.",
+    "final_clean_native": "3passed19.931seconds:two native tree/clock cases and the queue composer/pause/resume/parent case with private probes absent.",
+    "installed": "Retained emulator5566 versionCode50/name0.1.49 and native MainActivity top-resumed; no profile reset/configuration change or authenticated mutation."
+  },
+  "artifact": {
+    "version": "0.1.49",
+    "versionCode": 50,
+    "sha256": "2a3f183106c871c697bc6978d5ce7d708cb15366759d7111a895d4bb8afb8c57",
+    "path": "${CHUD_BUILD_ROOT}/artifacts/chud-0.1.49-debug.apk"
+  },
+  "deja": "capture.revision.66d961b34cd946278edbc57497eab84d"
+}
