@@ -4,6 +4,20 @@ Public repository: https://github.com/MimirLab/Chud
 
 The first public testing release is [v0.1.73](https://github.com/MimirLab/Chud/releases/tag/v0.1.73). Install `Chud-0.1.73.apk` on Android14 or newer. Later public builds retain this release signing identity. Developer/debug installations use a different certificate; preserve their existing profiles and local data when testing a public build on a separate phone.
 
+## Update source
+
+The permanent GitHub source for Obtainium and other updaters with GitHub release support is:
+
+```text
+https://github.com/MimirLab/Chud
+```
+
+The README and user guide offer an Obtainium import link encoding [docs/obtainium.json](../docs/obtainium.json). It includes prereleases, sorts by release date and disables GitHub's stable-only latest-tag check. No version, release title or APK filename is pinned, so the source follows new testing and stable releases without a documentation edit. Obtainium's [deep-link documentation](https://wiki.obtainium.imranr.dev/deep_links/) defines the import format; its [GitHub source implementation](https://github.com/ImranR98/Obtainium/blob/main/lib/app_sources/github.dart) defines these release-selection settings.
+
+Manual downloads use the [releases list](https://github.com/MimirLab/Chud/releases) and the newest release's APK asset. A version-specific asset URL is for that build only. GitHub's [latest-release endpoint](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) excludes prereleases, so it is unsuitable for tracking every Chud testing build.
+
+The download-documentation check decodes both import links and compares them with the checked-in configuration, checks the HTTPS import redirect and confirms anonymous release discovery selects the published v0.1.73 APK with prereleases included. Rendered Markdown is checked for the copyable source and working import hyperlink. This qualifies the documented configuration and current release discovery; an on-device Obtainium import remains separate. No app binary changes are involved.
+
 ## Signing and verification
 
 Release certificate SHA256:
@@ -22,7 +36,7 @@ The keystore and password are private local inputs outside the checkout. Their l
 2. Build with the pinned JDK21/wrapper and prepared native toolchain using `bash scripts/staged-gradle.sh :app:clean :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease`. Keep caches, private accounts, live captures and raw research outside source publication inputs.
 3. Sign the unsigned release with `bash scripts/sign-release.sh "$CHUD_BUILD_ROOT/outputs/app/outputs/apk/release/app-release-unsigned.apk" "$CHUD_BUILD_ROOT/artifacts/releases/vVERSION/Chud-VERSION.apk"`. The PKCS12 key uses the store password for its key password. Supplying the same one-line password file twice makes apksigner consume a nonexistent second line, so the helper supplies the store password once.
 4. Verify signature/certificate, nondebuggable manifest, native ELF/ZIP16KiB alignment and packaged notices. Generate `SHA256SUMS` from the exact signed download. Run `scripts/audit-publication.py` on that APK and create the source candidate through its exporter. Review content and all images as well as pattern results.
-5. Commit exactly the admitted source candidate files. Tag the matching commit. Create a draft GitHub release, attach the signed APK and checksum file, verify the assets, then publish it with the intended early-testing/stable designation. Check anonymous repository/release access and download the published APK to compare its digest.
+5. Commit exactly the admitted source candidate files. Tag the matching commit. Create a draft GitHub release, attach the signed APK and checksum file, verify the assets, then publish it with the intended early-testing/stable designation. Keep the permanent update source and Obtainium import in the release notes. Publish increasing version codes and one universal APK per release so existing installations can update and updaters can choose the installer. Check anonymous repository/release access, verify that the update source selects the new release and download the published APK to compare its digest.
 6. Record the tag, commit, APK/certificate digests, build/tests, source audit and remaining qualifications in external evidence. Keep account access and uncertain-operation receipts intact. Public issue forms support feedback; security reports use GitHub private vulnerability reporting.
 
 ## Initial testing scope

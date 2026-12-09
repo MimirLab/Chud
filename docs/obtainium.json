@@ -1,0 +1,7 @@
+{
+  "id": "app.chud.android",
+  "url": "https://github.com/MimirLab/Chud",
+  "author": "MimirLab",
+  "name": "Chud",
+  "additionalSettings": "{\"includePrereleases\":true,\"verifyLatestTag\":false,\"sortMethodChoice\":\"date\"}"
+}

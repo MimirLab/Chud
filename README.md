@@ -4,7 +4,21 @@
 
 **An independent, parody-themed Android shell for ChatGPT.**
 
-[Get da APK · v0.1.73](https://github.com/MimirLab/Chud/releases/tag/v0.1.73) · [Report a bug](https://github.com/MimirLab/Chud/issues/new/choose) · [Read the guide](docs/using-chud.md)
+[Get da latest build](#get-da-latest-build) · [Report a bug](https://github.com/MimirLab/Chud/issues/new/choose) · [Read the guide](docs/using-chud.md)
+
+## Get da latest build
+
+**Android 14 or newer.** [Add Chud to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.chud.android%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMimirLab%2FChud%22%2C%22author%22%3A%22MimirLab%22%2C%22name%22%3A%22Chud%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%7D%22%7D) · [Browse APK releases](https://github.com/MimirLab/Chud/releases)
+
+**Copy this update source into Obtainium or another APK updater with GitHub support:**
+
+```text
+https://github.com/MimirLab/Chud
+```
+
+This source follows the newest published release, including testing builds. The Obtainium link above applies the settings for you. For manual setup, enable **Include prereleases**, sort by **Release date**, and leave **Verify the 'latest' tag** off. Keep this source through future releases; it has no version pinned to it.
+
+For a manual install, open **Browse APK releases**, expand **Assets** on the newest release and download **Chud-\<version\>.apk**.
 
 <p align="center"><img src="app/src/main/res/drawable-nodpi/chud_scrap_disclaimer.png" width="420" alt="DIS AIN’T CHATGPT. JUST DA DIRTY, UGLY HARNESS. OpenAI owns and runs ChatGPT. We just bolted the shell on. WAAAGH!" /></p>
 
@@ -39,7 +53,7 @@ The parody lives in Chud’s design and writing. ChatGPT’s replies remain the 
 
 ## Get into da workshop
 
-Chud targets **Android 14 and newer**. [Download the early testing APK](https://github.com/MimirLab/Chud/releases/tag/v0.1.73), install it, acknowledge the Mek’s scrap sign and connect your own ChatGPT account. Updates use the same release signing identity. Build and emulator instructions are in the [user and build guide](docs/using-chud.md#build-and-test).
+After installation, acknowledge the Mek’s scrap sign and connect your own ChatGPT account. Updates use the same release signing identity. Build and emulator instructions are in the [user and build guide](docs/using-chud.md#build-and-test).
 
 This is an early testing project. Each release will describe what its build delivers, what changed and where feedback is most valuable. Feature updates must refresh this page and its images as the app grows.
 

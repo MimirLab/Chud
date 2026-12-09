@@ -4,6 +4,20 @@ Development research from a signed-in account stays private. See [private resear
 
 Chud is an independent, parody-themed native Android client for ChatGPT. OpenAI owns and operates ChatGPT and its backend. Chud’s developer provides the client interface. Chud is unaffiliated with and not endorsed by OpenAI.
 
+## Install and update
+
+Chud requires Android 14 or newer. [Add Chud to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22app.chud.android%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMimirLab%2FChud%22%2C%22author%22%3A%22MimirLab%22%2C%22name%22%3A%22Chud%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%7D%22%7D), or copy this permanent source into an APK updater with GitHub release support:
+
+```text
+https://github.com/MimirLab/Chud
+```
+
+In Obtainium, enable **Include prereleases**, sort by **Release date**, and leave **Verify the 'latest' tag** off. The import link applies these settings using the [version-independent configuration](obtainium.json). It follows the newest published release, whether a testing or stable build. For other updaters, include prereleases and use their newest-release option for this repository.
+
+For a manual download, open [Chud releases](https://github.com/MimirLab/Chud/releases), expand **Assets** on the newest release and choose `Chud-<version>.apk`. Public builds keep the same signing identity for updates; [signature and checksum instructions](../verification/releases.md#signing-and-verification) are available separately.
+
+## First launch and workspace
+
 A scrap-heap sign appears on first launch. Tap **RIGHT. LET’S GO.** to acknowledge it. The acknowledgement is stored locally and later launches go straight to the workspace. Older installations see it once when this notice is first introduced.
 
 **About Chud** in Settings explains the parody identity, the client connection and OpenAI’s ownership and operation of the service. Home and the sign-in header also identify the relationship.
