@@ -1208,12 +1208,15 @@
         if (project.gizmo?.id !== target.project || project.gizmo.current_user_permission?.can_write !== true ||
             ["potion", "locked_chats"].includes(project.gizmo.gizmo_snorlax_type)) throw {code: 403};
     };
-    const readOwnedShareIds = async (session, kind, needle) => {
+    const readOwnedShareIds = async (session, kind, needle, workspaceLink) => {
         const ids = new Set();
         const receive = page => {
             if (!Array.isArray(page.items) || cookie("_account") !== session.choice) throw {code: 409};
             for (const item of page.items) {
                 if (!sharePostId(item?.id) || kind === "CONVERSATION" && !uuid.test(item.id)) throw {code: -2};
+                if (kind === "CONVERSATION" && item.id === needle && workspaceLink !== undefined &&
+                    (item.workspace_id != null && item.workspace_id !== session.workspace ||
+                        (item.workspace_id === session.workspace) !== workspaceLink)) throw {code: 409};
                 ids.add(item.id);
             }
             if (ids.size > 100_000) throw {code: -2};
@@ -1229,27 +1232,33 @@
                 if (cursor != null) seen.add(cursor);
             } while (cursor != null);
         } else {
-            let offset = 0;
+            let offset = 0, total;
             while (true) {
+                if (offset >= 100_000) throw {code: -2};
+                const before = ids.size;
                 const page = await json("/backend-api/shared_conversations?order=created&limit=25&offset=" + offset, session.headers); receive(page);
+                if (page.total != null) {
+                    if (!Number.isSafeInteger(page.total) || page.total < 0) throw {code: -2};
+                    total = page.total;
+                }
                 if (needle != null && ids.has(needle)) break;
+                if (page.items.length > 0 && ids.size === before) throw {code: -2};
                 offset += page.items.length;
-                if (page.items.length < 25 || Number.isSafeInteger(page.total) && offset >= page.total) break;
+                if (total != null) {
+                    if (offset >= total) break;
+                    if (!page.items.length) throw {code: -2};
+                } else if (page.items.length < 25) break;
             }
         }
         return [...ids];
     };
-    const ownedShare = async (session, receipt) => (await readOwnedShareIds(session, receipt.kind, receipt.id)).includes(receipt.id);
-    const deleteReplyShare = async (port, session) => {
-        const intent = request.intent, receipt = intent?.receipt;
-        if (!request.scope || intent?.scope !== session.scope || !uuid.test(request.operation) || intent?.operation !== request.operation ||
-            !uuid.test(intent.creation) || intent.creation === request.operation || !["REPLY", "CONVERSATION"].includes(receipt?.kind) ||
-            !sharePostId(receipt.id) || receipt.kind === "CONVERSATION" && !uuid.test(receipt.id)) throw {code: -1};
-        if (!await ownedShare(session, receipt)) throw {code: 404};
+    const ownedShare = async (session, receipt, workspaceLink) => (await readOwnedShareIds(session, receipt.kind, receipt.id, workspaceLink)).includes(receipt.id);
+    const deleteOwnedShare = async (port, session, receipt, workspaceLink) => {
+        if (!await ownedShare(session, receipt, workspaceLink)) throw {code: 404};
         await actionPermission(port, session); let dispatched = false;
         try {
             const current = await authenticate(); if (current.scope !== session.scope || current.choice !== session.choice) throw {code: 409};
-            if (!await ownedShare(current, receipt)) return {refused: false, dispatched};
+            if (!await ownedShare(current, receipt, workspaceLink)) return {refused: false, dispatched};
             const route = receipt.kind === "REPLY" ? "/backend-api/share/post/" : "/backend-api/share/";
             dispatched = true;
             const response = await accountFetch(route + encodeURIComponent(receipt.id), {...sessionRequest, method: "DELETE", headers: current.headers, signal: AbortSignal.timeout(20000)});
@@ -1257,6 +1266,32 @@
             await response.body?.cancel();
             return {refused: !response.ok && [400,401,403,404,422,429].includes(response.status), dispatched, code: response.status};
         } catch (failure) { return {refused: !dispatched, dispatched, code: Number.isInteger(failure?.code) ? failure.code : 0}; }
+    };
+    const deleteReplyShare = async (port, session) => {
+        const intent = request.intent, receipt = intent?.receipt;
+        if (!request.scope || intent?.scope !== session.scope || !uuid.test(request.operation) || intent?.operation !== request.operation ||
+            !uuid.test(intent.creation) || intent.creation === request.operation || !["REPLY", "CONVERSATION"].includes(receipt?.kind) ||
+            !sharePostId(receipt.id) || receipt.kind === "CONVERSATION" && !uuid.test(receipt.id)) throw {code: -1};
+        return deleteOwnedShare(port, session, receipt);
+    };
+    const removeSharedLink = async (port, session) => {
+        const intent = request.intent;
+        if (!request.scope || intent?.scope !== session.scope || !uuid.test(request.operation) || intent?.operation !== request.operation ||
+            !uuid.test(intent.id) || typeof intent.workspaceLink !== "boolean") throw {code: -1};
+        return deleteOwnedShare(port, session, {id: intent.id, kind: "CONVERSATION"}, intent.workspaceLink);
+    };
+    const sharedLinkRemoval = async session => {
+        const {id, workspaceLink} = request;
+        if (!request.scope || !uuid.test(id) || typeof workspaceLink !== "boolean") throw {code: -1};
+        let state = "shared";
+        if (!await ownedShare(session, {id, kind: "CONVERSATION"}, workspaceLink)) {
+            const response = await accountFetch("/backend-api/share/" + encodeURIComponent(id), {headers: session.headers});
+            await response.body?.cancel();
+            if (cookie("_account") !== session.choice) throw {code: 409};
+            if ([401,403].includes(response.status)) throw {code: response.status};
+            state = [404,410].includes(response.status) ? "removed" : "unconfirmed";
+        }
+        return {id, workspace_link: workspaceLink, state};
     };
     const createReplyShare = async (port, session) => {
         const intent = request.intent, target = intent?.target, source = target?.source?.reply;
@@ -1431,6 +1466,14 @@
             }
             if (request.kind === "deleteReplyShare") {
                 sendPacket(port, session.scope, await deleteReplyShare(port, session));
+                return;
+            }
+            if (request.kind === "removeSharedLink") {
+                sendPacket(port, session.scope, await removeSharedLink(port, session));
+                return;
+            }
+            if (request.kind === "sharedLinkRemoval") {
+                sendPacket(port, session.scope, await sharedLinkRemoval(session));
                 return;
             }
             if (request.kind === "createReplyShare") {

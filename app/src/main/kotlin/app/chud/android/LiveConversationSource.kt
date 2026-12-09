@@ -67,6 +67,7 @@ import app.chud.core.provider.sharedPostThread
 import app.chud.core.provider.shareAudience
 import app.chud.core.provider.ownedShareIds
 import app.chud.core.provider.sharedLinks
+import app.chud.core.provider.sharedLinkRemoval
 import app.chud.core.provider.thread
 import app.chud.core.provider.streamStatus
 import app.chud.core.provider.titleUpdate
@@ -135,6 +136,8 @@ internal interface ConversationFeed {
     suspend fun memorySettings(scope: String): ProviderMemorySettings
     suspend fun savedMemories(scope: String): ProviderSavedMemories
     suspend fun sharedLinks(scope: String, offset: Int): ProviderSharedLinkPage
+    suspend fun removeSharedLink(intent: SharedLinkRemovalIntent, grant: suspend () -> Boolean): ReplyShareDeleteResult = throw ProviderReadFailure(-3)
+    suspend fun sharedLinkRemoval(scope: String, id: String, workspaceLink: Boolean): app.chud.core.provider.SharedLinkRemovalState = throw ProviderReadFailure(-3)
     suspend fun sharedThread(id: String, scope: String): ProviderThread
     suspend fun sharedPost(id: String, scope: String): ProviderThread = throw ProviderReadFailure(-3)
     suspend fun shareAudience(scope: String): app.chud.core.ShareAudience = throw ProviderReadFailure(-3)
@@ -523,6 +526,14 @@ internal class LiveConversationSource(private val context: Context, private val 
     override suspend fun deleteReplyShare(intent: ReplyShareDeleteIntent, grant: suspend () -> Boolean): ReplyShareDeleteResult {
         val payload = shareAction(JSONObject().put("kind", "deleteReplyShare").put("intent", intent.json()), intent.scope, intent.operation, grant)
         return ReplyShareDeleteResult(payload.getBoolean("refused"), payload.getBoolean("dispatched"), payload.optInt("code"))
+    }
+    override suspend fun removeSharedLink(intent: SharedLinkRemovalIntent, grant: suspend () -> Boolean): ReplyShareDeleteResult {
+        val payload = shareAction(JSONObject().put("kind", "removeSharedLink").put("intent", intent.json()), intent.scope, intent.operation, grant)
+        return ReplyShareDeleteResult(payload.getBoolean("refused"), payload.getBoolean("dispatched"), payload.optInt("code"))
+    }
+    override suspend fun sharedLinkRemoval(scope: String, id: String, workspaceLink: Boolean): app.chud.core.provider.SharedLinkRemovalState {
+        val packet = read(JSONObject().put("kind", "sharedLinkRemoval").put("id", id).put("workspaceLink", workspaceLink), scope)
+        return withContext(Dispatchers.Default) { packet.sharedLinkRemoval(id, workspaceLink) }
     }
     private suspend fun shareAction(request: JSONObject, scope: String, operation: String, grant: suspend () -> Boolean): JSONObject {
         // Ready validation can read the primary source while this independent mutation transport awaits permission.

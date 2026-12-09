@@ -68,6 +68,10 @@ Open **Settings** from the history drawer. **Usage** reads the signed-in workspa
 
 **Data controls** shows the training preferences reported by ChatGPT. The ChatGPT switch supports eligible personal accounts. **Shared links** lists shared conversations in the same workspace, opens their native snapshots, and can copy a link.
 
+In **Settings → Data controls → Shared links**, each conversation has its audience and direct **Copy link** and **Remove link** controls. Confirm the selected link to stop future access through it. The original conversation and copies other people saved remain. Removal keeps your independent chat draft in place and refreshes the loaded pages so pagination stays aligned.
+
+If removal is interrupted, **Review removal → Check removal** checks the original operation. Chud never automatically repeats an uncertain removal. A fresh check that the link is still shared lets you explicitly choose **Remove link** again. **Cancel unsent removal** is available when the request never received permission to dispatch. **Refresh links** retains the displayed list while checking the same loaded range. This screen currently manages conversation links; response-post and scheduled-task management remain separate work.
+
 **Personalization** shows the memory settings reported by ChatGPT and lets you edit and save Custom instructions. **Saved memories** searches the account's saved entries in Chud and shows the reported storage usage when available.
 
 **Search chats** in the history drawer finds titles and message text across your ChatGPT history. Open a result to go to its conversation and the matching message when ChatGPT reports one.

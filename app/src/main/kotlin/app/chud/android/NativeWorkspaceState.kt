@@ -209,6 +209,12 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     suspend fun sharedLinks(account: String, generation: Long, offset: Int) =
         inWorkspaceScope(account, generation) { source.sharedLinks(account, offset) }
 
+    internal suspend fun removeSharedLink(intent: SharedLinkRemovalIntent, generation: Long, grant: suspend () -> Boolean) =
+        inWorkspaceScope(intent.scope, generation) { check(intent.generation == generation); source.removeSharedLink(intent, grant) }
+
+    internal suspend fun sharedLinkRemoval(account: String, generation: Long, id: String, workspaceLink: Boolean) =
+        inWorkspaceScope(account, generation) { source.sharedLinkRemoval(account, id, workspaceLink) }
+
     suspend fun voiceCatalogue(account: String, generation: Long) =
         inWorkspaceScope(account, generation) { source.voices(account) }
 

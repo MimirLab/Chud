@@ -30,6 +30,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Shared-link management — v0.1.75
+
+The [v0.1.75 update](https://github.com/MimirLab/Chud/releases/tag/v0.1.75) adds native removal of individual shared conversation links from Settings, with audience labels, a confirmation, loaded-page refresh and recovery for uncertain removals. The user guide and README include new synthetic screenshots. The same release signing identity and version-independent Obtainium source carry this update. [Implementation and verification](shared-link-removal-0.1.75.md) distinguish native/protocol fixtures from future fresh account and physical-device qualification.
+
 ## Sign-in correction — v0.1.74
 
 The [v0.1.74 update](https://github.com/MimirLab/Chud/releases/tag/v0.1.74) allows the first-party authentication callback to finish before verifying the workspace. It addresses the callback cancellation behind a fresh email/code sign-in loop in v0.1.73. The permanent Obtainium source includes this testing release and future releases. [Regression and security notes](sign-in-0.1.74.md) distinguish synthetic redirect verification from the owner's pending physical-phone sign-in confirmation.

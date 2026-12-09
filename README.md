@@ -32,6 +32,7 @@ Chud wraps your own signed-in ChatGPT session in a native Android workspace, wit
 - **Keep your place.** Branch drafts, expand long prompts, queue follow-ups and recover uncertain sends through explicit delivery checks.
 - **Bring da loot.** Browse reply image galleries, zoom into diagrams, read native tables and equations, and save generated files through Android’s document picker.
 - **Keep the workshop close.** Projects, account Library files, plugins, history search, usage and supported Dot messages live in Chud’s native workspace.
+- **Mind da links.** See each shared conversation’s audience, copy its link or stop sharing it from native Settings. Interrupted removals offer a status check while your chat draft stays put.
 
 The [user guide](docs/using-chud.md) explains the available controls and their current coverage. The [requirements ledger](verification/requirements.csv) tracks the larger machine still being built, including local model assistance, routing and deeper integrations.
 
@@ -41,6 +42,11 @@ The [user guide](docs/using-chud.md) explains the available controls and their c
 <img src="docs/screenshots/home.png" width="30%" alt="Chud's native Home and composer" />
 <img src="docs/screenshots/models.png" width="30%" alt="Native model grid and stepped effort control" />
 <img src="docs/screenshots/audio.png" width="30%" alt="Native conversation and persistent Read Aloud deck" />
+</p>
+
+<p align="center">
+<img src="docs/screenshots/shared-links.png" width="30%" alt="Native shared conversation management with public audience and direct Copy and Remove controls" />
+<img src="docs/screenshots/shared-link-removal.png" width="30%" alt="Native confirmation for removing a shared conversation link" />
 </p>
 
 Screenshots use synthetic demonstration data. Model offers and account values come from the signed-in account.

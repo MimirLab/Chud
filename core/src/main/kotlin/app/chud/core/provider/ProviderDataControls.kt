@@ -15,6 +15,19 @@ data class ProviderTrainingUpdate(val outcome: TrainingUpdateOutcome, val observ
 data class ProviderSharedLink(val id: String, val title: String?, val createdAt: String?, val workspaceLink: Boolean)
 data class ProviderSharedLinkPage(val links: List<ProviderSharedLink>, val nextOffset: Int?)
 
+enum class SharedLinkRemovalState { REMOVED, SHARED, UNCONFIRMED }
+
+fun ProviderResponse.sharedLinkRemoval(id: String, workspaceLink: Boolean): SharedLinkRemovalState {
+    require(shareId.matches(id) && payload.string("id") == id)
+    require(payload.boolean("workspace_link") == workspaceLink)
+    return when (payload.string("state")) {
+        "removed" -> SharedLinkRemovalState.REMOVED
+        "shared" -> SharedLinkRemovalState.SHARED
+        "unconfirmed" -> SharedLinkRemovalState.UNCONFIRMED
+        else -> error("Unknown shared-link removal status")
+    }
+}
+
 private val shareId = Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", RegexOption.IGNORE_CASE)
 
 fun ProviderResponse.dataControls(): ProviderDataControls = payload.dataControls()
