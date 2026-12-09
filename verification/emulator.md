@@ -6,7 +6,11 @@ Machine paths live outside the checkout in `${XDG_CONFIG_HOME:-$HOME/.config}/ch
 
 For a new computer, set `CHUD_BUILD_ROOT`, `CHUD_JDK` and `CHUD_NDK` to its external build directory, JDK21 and pinned NDK installation. Optional `CHUD_REFERENCE_ROOT` identifies the separately prepared local-inference reference build. An example default assignment is `export CHUD_BUILD_ROOT=${CHUD_BUILD_ROOT:-$HOME/.cache/chud/build}`. Environment values can override defaults. Without local configuration the helper uses the user's cache directory and a configured JDK or `javac` from PATH. No local configuration file belongs in an APK or source archive.
 
-## Current attachment checkpoint — 0.1.72/code73
+## Sign-in callback checkpoint — 0.1.74/code75
+
+The retained debug installation is updated in place with its matching signer. `ProviderSignInRedirectTest` runs the production navigation client against entirely intercepted synthetic HTML: the `/api/auth/callback/openai` document must execute before the native session check. It never contacts the provider, reads account data, or changes cookies. Run only that class, `ProviderCredentialSecurityTest` and `NativeIncomingNavigationTest` for this increment; the eight-case batch has seven passes and the existing debug-OS DevTools skip. Core route tests and the [sign-in review](sign-in-0.1.74.md) keep the failing pre-fix case and physical-phone confirmation gap explicit. Preserve the existing operation guards and app-link selections. Do not replace this debug installation with the separately signed public APK.
+
+## Attachment checkpoint — 0.1.72/code73
 
 Installed/archived 0.1.72 retains the signer/profile, seven known non-replay paths and three selected app-link domains; MainActivity is restored. [Attachment admission](attachment-admission-0.1.72.md) and `ChudBuild/artifacts/security-0.1.72/staging-receipt.json` bind the old-build finite 21 MiB counterexample, final 13 native passes and unchanged authority/native artifacts. Use `ComposerDraftStoreTest` plus the three exact selectors in `staging-regression-selectors.json`. Keep synthetic inputs finite: do not fill the emulator disk or run an actual endless producer for this counterexample. No live producer, account write, profile copy or reset is needed. Existing release/user-image and physical-device gaps remain.
 

@@ -16,6 +16,8 @@ In Obtainium, enable **Include prereleases**, sort by **Release date**, and leav
 
 For a manual download, open [Chud releases](https://github.com/MimirLab/Chud/releases), expand **Assets** on the newest release and choose `Chud-<version>.apk`. Public builds keep the same signing identity for updates; [signature and checksum instructions](../verification/releases.md#signing-and-verification) are available separately.
 
+If v0.1.73 returns to **ChatGPT sign-in is still required** after entering your email/password or code, update to v0.1.74 or newer and retry sign-in. Install the update over the existing public build to keep your local app state.
+
 ## First launch and workspace
 
 A scrap-heap sign appears on first launch. Tap **RIGHT. LET’S GO.** to acknowledge it. The acknowledgement is stored locally and later launches go straight to the workspace. Older installations see it once when this notice is first introduced.

@@ -1,16 +1,11 @@
 package app.chud.android
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -45,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import app.chud.core.ChatGptDestination
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -201,39 +195,18 @@ class ProviderSignInActivity : ComponentActivity() {
         id = R.id.live_chatgpt
         isFocusable = true
         isFocusableInTouchMode = true
-        webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-                request.isForMainFrame && handleNavigation(request.url.toString())
-
-            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                if (handleNavigation(url)) view.stopLoading()
-            }
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame && step == Step.ProviderForm) {
-                    show(Step.Retry("ChatGPT’s sign-in page couldn’t load."))
-                }
-            }
-
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+        webViewClient = ProviderSignInWebViewClient(
+            isShowingForm = { step == Step.ProviderForm },
+            verifySession = { verifySession() },
+            externalProvider = { show(Step.ExternalProvider) },
+            failure = { show(Step.Retry(it)) },
+            rendererGone = { view ->
                 if (form === view) {
                     releaseForm()
                     if (step == Step.ProviderForm) show(Step.Retry("ChatGPT’s sign-in page closed."))
                 }
-                return true
-            }
-        }
-    }
-
-    private fun handleNavigation(url: String): Boolean {
-        if (step != Step.ProviderForm) return true
-        if (ChatGptDestination.isProviderSignInPage(url)) return false
-        when {
-            ChatGptDestination.requiresExternalIdentityProvider(url) -> show(Step.ExternalProvider)
-            ChatGptDestination.inAppHost(url) != null -> verifySession()
-            else -> show(Step.Retry("Chud couldn’t open that sign-in page."))
-        }
-        return true
+            },
+        )
     }
 
     private fun releaseForm() {

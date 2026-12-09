@@ -61,7 +61,11 @@ object ChatGptDestination {
         if (host in authHosts) return true
         val uri = URI(url)
         val path = uri.rawPath
-        return (path == "/auth" || path.startsWith("/auth/")) &&
+        // The callback response establishes the session. Cancelling it and checking first
+        // sends a fresh installation back to sign-in before its session cookie exists.
+        val authentication = path == "/auth" || path.startsWith("/auth/") ||
+            path == "/api/auth/callback" || path.startsWith("/api/auth/callback/")
+        return authentication &&
             uri.path.split('/').none { it == "." || it == ".." }
     }
 

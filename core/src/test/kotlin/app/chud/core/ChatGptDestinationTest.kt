@@ -46,6 +46,22 @@ class ChatGptDestinationTest {
     }
 
     @Test
+    fun authenticationCallbackMustFinishBeforeTheWorkspaceSessionIsChecked() {
+        for (host in listOf("chatgpt.com", "chat.openai.com")) {
+            val callback = "https://$host/api/auth/callback/openai?code=synthetic-code&state=synthetic-state"
+            assertTrue(ChatGptDestination.isProviderSignInPage(callback), callback)
+            assertEquals(ChatGptLink.Connection, ChatGptDestination.classify(callback))
+        }
+        assertTrue(ChatGptDestination.isProviderSignInPage("https://chatgpt.com/api/auth/callback"))
+        for (url in listOf(
+            "https://chatgpt.com/api/auth/session", "https://chatgpt.com/backend-api/me",
+            "https://chatgpt.com/api/auth/callback-other", "https://chatgpt.com/api/auth/callback/%2e%2e/session",
+            "https://chatgpt.com/api/auth/%63allback/openai", "https://chatgpt.com.example.test/api/auth/callback/openai",
+            "https://person@chatgpt.com/api/auth/callback/openai", "http://chatgpt.com/api/auth/callback/openai",
+        )) assertFalse(ChatGptDestination.isProviderSignInPage(url), url)
+    }
+
+    @Test
     fun conversationRoutesKeepTheirThreadAndMessageIdentity() {
         val id = "00000000-0000-4000-8000-000000000900"
         val message = "00000000-0000-4000-8000-000000000901"

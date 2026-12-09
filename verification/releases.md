@@ -30,6 +30,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Sign-in correction — v0.1.74
+
+The [v0.1.74 update](https://github.com/MimirLab/Chud/releases/tag/v0.1.74) allows the first-party authentication callback to finish before verifying the workspace. It addresses the callback cancellation behind a fresh email/code sign-in loop in v0.1.73. The permanent Obtainium source includes this testing release and future releases. [Regression and security notes](sign-in-0.1.74.md) distinguish synthetic redirect verification from the owner's pending physical-phone sign-in confirmation.
+
 ## Repeatable update procedure
 
 1. Update the app version and finish the feature-specific verification. Refresh README capabilities, synthetic screenshots, the guide and release notes for the behavior that ships. Keep the main page's Mek voice and technical instructions plain.
