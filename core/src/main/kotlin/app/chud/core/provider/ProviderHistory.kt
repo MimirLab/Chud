@@ -489,7 +489,6 @@ data class ProviderThread(
     /** Independent saved-input proof; an RPC acknowledgement never calls this authority into existence. */
     fun confirmedInstruction(request: app.chud.core.TurnRequest): ConversationMessage? {
         val target = request.configuration?.steering ?: return null
-        if (id != target.conversation) return null
         val input = graph.values.singleOrNull { it.sourceMessageId == request.operationId && it.authorRole == "user" } ?: return null
         if (input.isHidden || input.isOptimistic ||
             input.blocks.mapNotNull(ConversationBlock::displayText).joinToString("\n") != request.text || !target.acceptsIdentity(input.remoteTurn)) return null
@@ -497,10 +496,28 @@ data class ProviderThread(
         val expectedFiles = files.map { listOf(it.fileId, it.libraryId, it.name, it.mime) }.groupingBy { it }.eachCount()
         val savedFiles = input.attachments.map { listOf(it.reference?.fileId, it.reference?.libraryId, it.name, it.mime) }.groupingBy { it }.eachCount()
         if (expectedFiles != savedFiles) return null
+        return confirmedInstructionStructure(input, request.parentMessageId, target)
+    }
+
+    fun savedInstructionProof(request: app.chud.core.TurnRequest): app.chud.core.SavedInstructionProof? {
+        val input = confirmedInstruction(request) ?: return null
+        return app.chud.core.SavedInstructionProof(request.operationId, request.parentMessageId, input.id,
+            input.parent ?: return null, input.branchFingerprint ?: return null, requireNotNull(request.configuration?.steering))
+    }
+
+    /** Requalify an earlier verified input against the fresh graph; the receipt alone is not authority. */
+    fun confirmedInstruction(proof: app.chud.core.SavedInstructionProof): ConversationMessage? {
+        val input = graph.values.singleOrNull { it.sourceMessageId == proof.operationId && it.authorRole == "user" } ?: return null
+        if (input.id != proof.node || input.parent != proof.observedParent || input.branchFingerprint != proof.fingerprint) return null
+        return confirmedInstructionStructure(input, proof.requestedParent, proof.target)
+    }
+
+    private fun confirmedInstructionStructure(input: ConversationMessage, parent: String, target: app.chud.core.TurnSteering): ConversationMessage? {
+        if (id != target.conversation || input.isHidden || input.isOptimistic || !target.acceptsIdentity(input.remoteTurn)) return null
         val branch = ancestry(input.id)
         // The server inserts the instruction after current progress, which can advance past
         // the requested anchor while the RPC is in flight. Never cross another input/final.
-        val anchor = branch.indexOfFirst { it.id == request.parentMessageId }
+        val anchor = branch.indexOfFirst { it.id == parent }
         if (anchor < 0 || anchor >= branch.lastIndex) return null
         val source = branch.singleOrNull { it.id == target.sourceNode && it.sourceMessageId == target.sourceMessage } ?: return null
         if (source.isOptimistic || source.remoteTurn != target.sourceIdentity) return null
@@ -622,6 +639,11 @@ data class ProviderThread(
     fun containsInput(id: String, parent: String, text: String): Boolean = graph.values.any { message ->
         message.sourceMessageId == id && message.parent == parent && message.authorRole == "user" && !message.isHidden && !message.isOptimistic &&
             message.blocks.mapNotNull(ConversationBlock::displayText).joinToString("\n") == text
+    }
+
+    fun containsInputDigest(id: String, parent: String, digest: String): Boolean = graph.values.any { message ->
+        message.sourceMessageId == id && message.parent == parent && message.authorRole == "user" && !message.isHidden && !message.isOptimistic &&
+            app.chud.core.turnInputDigest(message.blocks.mapNotNull(ConversationBlock::displayText).joinToString("\n")) == digest
     }
 
     fun completedReplyHead(inputId: String, verifiedInstructions: Set<String> = emptySet()): String? {

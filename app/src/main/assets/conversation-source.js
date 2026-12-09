@@ -1523,6 +1523,13 @@
         }
         if (!chain) throw {code: 415};
         const scope = runtime("kCjN").a(token, chain, chain.get(token.id)), atoms = runtime("SPnB");
+        let hydrated = false;
+        for (let attempt = 0; attempt < 25 && !hydrated; attempt++) {
+            if (cookie("_account") !== session.choice) throw {code: 409};
+            hydrated = [scope.get(atoms.f), scope.get(atoms.k)].every(value => typeof value === "string" && value.length > 0);
+            if (!hydrated) await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        if (!hydrated) throw {code: 503};
         const assertCurrent = () => {
             if (cookie("_account") !== session.choice || scope.get(atoms.f) !== session.workspace || scope.get(atoms.k) !== session.userId) throw {code: 409};
         };
@@ -1533,6 +1540,39 @@
         // The observed browser path obtains integrity through the provider's own helper.
         if (runtime("Kwur").e()) throw {code: 415};
         return {runtime, Request, sender, scope, assertCurrent};
+    };
+    const temporaryChatPersonalization = async session => {
+        if (!request.scope) throw {code: -1};
+        const client = await providerRuntime(session);
+        const offered = client.runtime("PP3M"), flags = client.runtime("OMIV");
+        const expected = JSON.stringify([session.userId, session.workspace]);
+        for (let attempt = 0; attempt < 25; attempt++) {
+            client.assertCurrent();
+            const key = client.scope.get(offered.f), loading = client.scope.get(flags.i), engine = client.scope.get(flags.g);
+            if (key != null && key !== expected) throw {code: 409};
+            if (key === expected && loading === false && engine != null) {
+                if (typeof engine.getLayer !== "function" || typeof engine.getFeatureGate !== "function") throw {code: 415};
+                const layer = engine.getLayer("2590740961");
+                if (typeof layer?.get !== "function") throw {code: 415};
+                const structure = client.scope.get(client.runtime("SPnB").n)?.accountStructure;
+                const available = ["personal", "workspace"].includes(structure) &&
+                    engine.getFeatureGate("2958953032")?.value === true && layer.get("enabled", false) === true;
+                let personalized = false;
+                if (available) {
+                    // Rebuild the provider's account-scoped persisted default without relying on
+                    // a web component having mounted its reactive personalization controls.
+                    const saved = client.runtime("kpIY").k("chatgpt-temporary-chat-personalization-v1", {});
+                    if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw {code: 415};
+                    const preference = Object.hasOwn(saved, expected) ? saved[expected] : undefined;
+                    if (preference != null && typeof preference !== "boolean") throw {code: 415};
+                    personalized = preference ?? (layer.get("default_personalized", false) === true);
+                }
+                client.assertCurrent();
+                return {personalization_available: available, default_personalized: personalized};
+            }
+            await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        throw {code: 503};
     };
     const saveTemporaryChat = async (port, session) => {
         const intent = request.intent, target = intent?.target;
@@ -2025,6 +2065,7 @@
             }
             if (request.kind === "conversationDeleteOptions") { sendPacket(port, session.scope, await conversationDeleteOptions(session)); return; }
             if (request.kind === "saveTemporaryChat") { sendPacket(port, session.scope, await saveTemporaryChat(port, session)); return; }
+            if (request.kind === "temporaryChatPersonalization") { sendPacket(port, session.scope, await temporaryChatPersonalization(session)); return; }
             if (request.kind === "deleteConversation") { sendPacket(port, session.scope, await deleteConversation(port, session)); return; }
             if (request.kind === "conversationDeletion") { sendPacket(port, session.scope, await conversationDeletion(session)); return; }
             if (request.kind === "sendDotMessage") { sendPacket(port, session.scope, await sendDotMessage(port, session)); return; }

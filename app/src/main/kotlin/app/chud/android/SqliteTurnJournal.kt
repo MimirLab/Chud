@@ -15,11 +15,13 @@ import app.chud.core.TurnConfiguration
 import app.chud.core.TurnFile
 import app.chud.core.QuestionReply
 import app.chud.core.ConversationKey
+import app.chud.core.SavedInstructionProof
+import app.chud.core.turnInputDigest
 import org.json.JSONArray
 import org.json.JSONObject
 
 internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.db") :
-    SQLiteOpenHelper(context.applicationContext, name, null, 7), TurnJournal {
+    SQLiteOpenHelper(context.applicationContext, name, null, 8), TurnJournal {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -59,7 +61,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion in 1..6 && newVersion == 7)
+        check(oldVersion in 1..7 && newVersion == 8)
         if (oldVersion == 1) createDraftTable(db)
         var lastRow: Long? = null
         while (true) {
@@ -209,6 +211,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
             scope.args() + operationId,
         ).use {
             if (!it.moveToFirst()) return@use null
+            check(it.getInt(3) in 0..1) { "Completed request content has been retired." }
             val parent = it.getString(0)
             val encrypted = readBlobChunks("pending_turn", "payload", turnWhere, scope.args() + operationId)
             val payload = turnCipher.open(encrypted, scope.args() + arrayOf(operationId, parent))
@@ -250,14 +253,62 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
     /** A dependency observation does not activate another operation's dispatch scope. */
     fun inspectFrozen(scope: TurnScope, operationId: String): PendingTurn? = readableDatabase.find(scope, operationId)
 
+    fun dependencyReference(scope: TurnScope, operationId: String): TurnDependencyReference? = readableDatabase.transaction {
+        rawQuery("SELECT parent_id,state,receipt,observed_parent,payload_format,finished,remote_conversation FROM pending_turn WHERE $turnWhere",
+            scope.args() + operationId).use { row ->
+            if (!row.moveToFirst()) return@use null
+            if (row.getInt(4) != 2) {
+                val pending = requestedTurn(scope, operationId)
+                return@use TurnDependencyReference(operationId, pending.request.parentMessageId, turnInputDigest(pending.request.text),
+                    pending.state, pending.receipt, row.getInt(5) == 1, row.getString(6) ?: pending.request.configuration?.conversationId)
+            }
+            check(row.getInt(5) == 1)
+            val parent = row.getString(0)
+            val value = retiredPayload(scope, operationId, parent)
+            val state = TurnState.valueOf(row.getString(1))
+            check(state != TurnState.ACCEPTANCE_UNKNOWN)
+            val receipt = when (state) {
+                TurnState.ACKNOWLEDGED -> TurnReceipt.Accepted(operationId, scope, parent, row.getString(2), row.getString(3))
+                TurnState.REJECTED -> TurnReceipt.Rejected(operationId, scope, parent, row.getString(2))
+                TurnState.READY -> null
+                TurnState.ACCEPTANCE_UNKNOWN -> error("Uncertain content cannot be retired.")
+            }
+            TurnDependencyReference(operationId, parent, value.getString("inputDigest").also { require(it.matches(Regex("[0-9a-f]{64}"))) },
+                state, receipt, true, row.getString(6) ?: value.optional("conversation"))
+        }
+    }
+
     fun finished(scope: TurnScope, operationId: String): Boolean = readableDatabase.rawQuery(
         "SELECT finished FROM pending_turn WHERE $turnWhere", scope.args() + operationId,
     ).use { it.moveToFirst() && it.getInt(0) == 1 }
 
-    fun finish(scope: TurnScope, operationId: String) {
+    fun finish(scope: TurnScope, operationId: String, instruction: SavedInstructionProof? = null) {
         writableDatabase.transaction {
             requireActive(scope)
-            check(update("pending_turn", ContentValues().apply { put("finished", 1) }, turnWhere, scope.args() + operationId) == 1)
+            val retired = rawQuery("SELECT payload_format FROM pending_turn WHERE $turnWhere", scope.args() + operationId).use {
+                check(it.moveToFirst()); it.getInt(0) == 2
+            }
+            if (retired) return@transaction
+            val pending = requestedTurn(scope, operationId)
+            val request = pending.request
+            instruction?.let { proof ->
+                require(pending.state == TurnState.ACKNOWLEDGED && proof.operationId == operationId &&
+                    proof.requestedParent == request.parentMessageId && proof.target == request.configuration?.steering &&
+                    proof.observedParent == (pending.receipt as? TurnReceipt.Accepted)?.observedParentMessageId)
+            }
+            val values = ContentValues().apply {
+                put("finished", 1)
+                // Uncertainty still needs the original intent. A verified Work instruction
+                // needs its structural proof before its text/files can be discarded.
+                if (pending.state != TurnState.ACCEPTANCE_UNKNOWN &&
+                    (pending.state != TurnState.ACKNOWLEDGED || request.configuration?.steering == null || instruction != null)) {
+                    val value = JSONObject().put("inputDigest", turnInputDigest(request.text))
+                        .put("conversation", request.configuration?.conversationId).put("instruction", instruction?.json())
+                    put("payload", turnCipher.seal(value.toString(), scope.args() + arrayOf(operationId, request.parentMessageId)))
+                    put("payload_format", 2)
+                }
+            }
+            check(update("pending_turn", values, turnWhere, scope.args() + operationId) == 1)
         }
     }
 
@@ -278,16 +329,33 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
     }
 
     /** Read only; finished controls are requalified against the current saved graph after restart. */
-    fun confirmedInstructions(account: String, conversation: String): List<TurnRequest> = readableDatabase.rawQuery(
-        "SELECT account,workspace,conversation,generation,operation_id FROM pending_turn WHERE workspace = ? AND conversation = ? AND finished = 1 AND state = ? ORDER BY rowid",
+    fun confirmedInstructions(account: String, conversation: String): List<InstructionReference> = readableDatabase.rawQuery(
+        "SELECT account,workspace,conversation,generation,operation_id,parent_id,payload_format FROM pending_turn WHERE workspace = ? AND conversation = ? AND finished = 1 AND state = ? ORDER BY rowid",
         arrayOf(account, conversation, TurnState.ACKNOWLEDGED.name),
     ).use { rows -> buildList {
         while (rows.moveToNext()) {
             val scope = TurnScope(ConversationKey(rows.getString(0), rows.getString(1), rows.getString(2)), rows.getLong(3))
-            val request = readableDatabase.requestedTurn(scope, rows.getString(4)).request
-            if (request.configuration?.steering != null) add(request)
+            if (rows.getInt(6) == 2) {
+                readableDatabase.retiredPayload(scope, rows.getString(4), rows.getString(5)).optJSONObject("instruction")?.instructionProof()?.let {
+                    check(it.operationId == rows.getString(4) && it.requestedParent == rows.getString(5) && it.target.conversation == conversation)
+                    add(InstructionReference.Verified(scope, it))
+                }
+            } else {
+                val request = readableDatabase.requestedTurn(scope, rows.getString(4)).request
+                if (request.configuration?.steering != null) add(InstructionReference.Intent(request))
+            }
         }
     } }
+
+    private fun SQLiteDatabase.retiredPayload(scope: TurnScope, operation: String, parent: String): JSONObject = JSONObject(
+        turnCipher.open(readBlobChunks("pending_turn", "payload", turnWhere, scope.args() + operation, maximum = 65536),
+            scope.args() + arrayOf(operation, parent)))
+
+    private fun SavedInstructionProof.json() = JSONObject().put("operation", operationId).put("parent", requestedParent)
+        .put("node", node).put("observedParent", observedParent).put("fingerprint", fingerprint).put("target", JSONObject(target.toJson()))
+
+    private fun JSONObject.instructionProof() = SavedInstructionProof(getString("operation"), getString("parent"), getString("node"),
+        getString("observedParent"), getString("fingerprint"), app.chud.core.TurnSteering.parseJson(getJSONObject("target").toString()))
 
     private fun TurnConfiguration.json(): JSONObject = JSONObject()
         .put("model", model).put("effort", effort).put("work", workMode)

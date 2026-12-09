@@ -658,8 +658,8 @@ internal class NativeTurnSession(
             remoteConversation = thread.id
             acknowledge(request)
             pending = storage { it.verifyInputParent(request.scope, request.operationId, requireNotNull(input.parent)) }
-            storage { it.finish(request.scope, request.operationId) }
-            completed = storage { it.read(request.scope, request.operationId) }
+            completed = pending
+            storage { it.finish(request.scope, request.operationId, thread.savedInstructionProof(request)) }
             onInstructionAccepted(request, thread)
             pending = null
             error = null
@@ -688,8 +688,8 @@ internal class NativeTurnSession(
         if (head == null) return false
         val prompt = display.visibleMessages(head).firstOrNull { it.sourceMessageId == request.operationId && it.authorRole == "user" }
         display.activityClocks(head)[prompt?.id]?.let { activityClock = it }
-        storage { it.finish(request.scope, request.operationId) }
         completed = storage { it.read(request.scope, request.operationId) }
+        storage { it.finish(request.scope, request.operationId) }
         completedMessageId = display.visibleMessages(head).lastOrNull()?.sourceMessageId
         mark("Saved reply verified")
         pending = null
@@ -707,11 +707,16 @@ internal class NativeTurnSession(
     }
 
     fun noteInstruction(request: TurnRequest, thread: ProviderThread) {
+        if (request.configuration?.steering == null) return
+        noteInstruction(InstructionReference.Intent(request), thread)
+    }
+
+    private fun noteInstruction(reference: InstructionReference, thread: ProviderThread) {
         val original = pending?.request ?: return
-        val target = request.configuration?.steering ?: return
-        if (request.scope.conversation.workspace != original.scope.conversation.workspace || remoteConversation != thread.id ||
+        val target = reference.target
+        if (reference.scope.conversation.workspace != original.scope.conversation.workspace || remoteConversation != thread.id ||
             !thread.inputBelongsToTurn(original.operationId, target.promptNode, verifiedInstructions)) return
-        val input = thread.confirmedInstruction(request) ?: return
+        val input = reference.confirmed(thread) ?: return
         verifiedInstructions = verifiedInstructions + input.sourceMessageId
         providerMessageIds = providerMessageIds + input.sourceMessageId
         val index = messages.indexOfFirst { it.sourceMessageId == input.sourceMessageId }

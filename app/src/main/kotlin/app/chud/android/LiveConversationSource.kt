@@ -85,6 +85,7 @@ import app.chud.core.provider.sharedLinkRemoval
 import app.chud.core.provider.conversationDeleteFilesAvailable
 import app.chud.core.provider.conversationDeleted
 import app.chud.core.provider.thread
+import app.chud.core.provider.temporaryChatPersonalization
 import app.chud.core.provider.streamStatus
 import app.chud.core.provider.titleUpdate
 import app.chud.core.provider.trainingUpdate
@@ -139,6 +140,7 @@ internal interface ConversationFeed {
     suspend fun deleteConversation(intent: ConversationDeleteIntent, grant: suspend () -> Boolean): ConversationDeleteOutcome = throw ProviderReadFailure(-3)
     suspend fun conversationDeletion(scope: String, id: String): ConversationDeletionState = throw ProviderReadFailure(-3)
     suspend fun saveTemporaryChat(intent: TemporaryChatSaveIntent, grant: suspend () -> Boolean): TemporaryChatSaveResult = throw ProviderReadFailure(-3)
+    suspend fun temporaryChatPersonalization(scope: String): app.chud.core.provider.TemporaryChatPersonalization = throw ProviderReadFailure(-3)
     suspend fun models(scope: String): List<ProviderModel>
     suspend fun modelCatalogue(scope: String): ModelCatalogue = ModelCatalogue(models(scope))
     suspend fun cachedModelCatalogue(scope: String): ModelCatalogue? = null
@@ -394,6 +396,10 @@ internal class LiveConversationSource(private val context: Context, private val 
         require(id == null || !refused && value.getBoolean("dispatched"))
         if (id != null) require(id.matches(Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", RegexOption.IGNORE_CASE)))
         TemporaryChatSaveResult(id, refused)
+    }
+
+    override suspend fun temporaryChatPersonalization(scope: String): app.chud.core.provider.TemporaryChatPersonalization = conversationActionRuntime {
+        it.read(JSONObject().put("kind", "temporaryChatPersonalization"), scope).temporaryChatPersonalization()
     }
 
     private suspend fun <T> conversationActionRuntime(block: suspend (LiveConversationSource) -> T): T = conversationActionLock.withLock {

@@ -98,7 +98,7 @@ class SqliteTurnJournalTest {
             assertTrue(journal.confirmedInstructions(scope.conversation.workspace, target.conversation).isEmpty())
             journal.settle(TurnReceipt.Accepted(configured.operationId, scope, configured.parentMessageId, configured.operationId))
             journal.finish(scope, configured.operationId)
-            assertEquals(listOf(configured), journal.confirmedInstructions(scope.conversation.workspace, target.conversation))
+            assertEquals(listOf(InstructionReference.Intent(configured)), journal.confirmedInstructions(scope.conversation.workspace, target.conversation))
         }
     }
 

@@ -86,7 +86,8 @@ class NativeRegenerationTest {
         assertEquals(1,feed.writes);assertEquals("original-model",feed.request?.configuration?.model);assertEquals("",feed.request?.text)
         val stored=runBlocking{ComposerDraftStore(context,"$database.composer").read(ComposerAddress(feed.account,id,reply))}
         assertEquals("draft-model",stored.choice?.model);assertEquals("Keep staged file.txt",stored.attachments.single().name)
-        assertTrue(compose.runOnUiThread{workspace.thread?.hasNode(reply)==true&&workspace.thread?.selectedHead==newReply})
+        // Streamed text can appear before independent graph verification publishes the new head.
+        compose.waitUntil(10_000){compose.runOnUiThread{workspace.thread?.hasNode(reply)==true&&workspace.thread?.selectedHead==newReply}}
         capture("retry-complete")
     }
     @Test fun unknownResultNeedsActualAnswerReviewAndCannotSendAgainImplicitly(){

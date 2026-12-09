@@ -13,14 +13,16 @@ class SteeringTest {
         TurnScope(ConversationKey(account, account, conversation), 7), "anchor", "Revise the result",
         TurnConfiguration("work-model", "high", true, conversation, files = files, steering = target(chime), composerParent = "draft-point"))
 
-    private fun thread(chime: Int = 3, head: String = "anchor", origin: String = "tpp", extra: String = "", instructionParent: String = "anchor"): ProviderThread = ProviderResponse.parse(
+    private fun thread(chime: Int = 3, head: String = "anchor", origin: String = "tpp", extra: String = "", instructionParent: String = "anchor", instructionText: String = "Revise the result", mutate: (com.google.gson.JsonObject) -> Unit = {}): ProviderThread = ProviderResponse.parse(
         """{"scope":"$account","payload":{"conversation_origin":"$origin","current_node":"$head","mapping":{
             "source":{"message":{"id":"source","author":{"role":"user"},"content":"Original task","metadata":${metadata(chime)}}},
             "anchor":{"parent":"source","message":{"id":"anchor","author":{"role":"assistant"},"channel":"analysis","content":"Hidden body"}},
             "later":{"parent":"anchor","message":{"id":"later","author":{"role":"assistant"},"channel":"commentary","content":"Checking"}},
-            "instruction":{"parent":"$instructionParent","message":{"id":"instruction","author":{"role":"user"},"content":"Revise the result","metadata":${metadata(chime)}}},
+            "instruction":{"parent":"$instructionParent","message":{"id":"instruction","author":{"role":"user"},"content":"$instructionText","metadata":${metadata(chime)}}},
             "answer":{"parent":"instruction","message":{"id":"answer","author":{"role":"assistant"},"content":"Revised result","end_turn":true,"metadata":${metadata(chime)}}}$extra
-        }}}""").thread(conversation)
+        }}}""".let { wire -> com.google.gson.JsonParser.parseString(wire).asJsonObject.apply {
+            mutate(getAsJsonObject("payload").getAsJsonObject("mapping"))
+        }.toString() }).thread(conversation)
 
     @Test fun legacyAndModernTargetsRoundTripWithoutConfusingAsyncKindAndTaskId() {
         for (chime in 1..3) {
@@ -57,6 +59,45 @@ class SteeringTest {
             assertNull(work.confirmedInstruction(request(chime).copy(configuration = request(chime).configuration?.copy(
                 steering = target(chime).copy(identity = identity(chime).copy(exchange = "changed"))))))
             assertNull(work.confirmedInstruction(request(chime, listOf(TurnFile("file_A", "library_A", "Missing.txt", "text/plain")))))
+        }
+    }
+
+    @Test fun compactInstructionProofRequalifiesTheSameContentBranchAndTaskWithoutKeepingItsBody() {
+        for (chime in 1..3) {
+            val saved = thread(chime, "answer", instructionParent = "later")
+            val proof = requireNotNull(saved.savedInstructionProof(request(chime)))
+            assertEquals("instruction", saved.confirmedInstruction(proof)?.id)
+            assertEquals("later", proof.observedParent)
+            assertNull(thread(chime, "answer", instructionParent = "later", instructionText = "Changed content").confirmedInstruction(proof))
+            assertNull(thread(chime, "answer").confirmedInstruction(proof))
+            val changes: List<(com.google.gson.JsonObject) -> Unit> = listOf(
+                { it.getAsJsonObject("author").addProperty("role", "assistant") },
+                { it.getAsJsonObject("metadata").addProperty("turn_exchange_id", "foreign") },
+                { it.addProperty("id", "other") },
+                { it.addProperty("channel", "analysis") },
+                { it.getAsJsonObject("metadata").addProperty("is_visually_hidden_from_conversation", true) },
+            )
+            for (change in changes) {
+                val changed = thread(chime, "answer", instructionParent = "later", mutate = {
+                    change(it.getAsJsonObject("instruction").getAsJsonObject("message"))
+                })
+                assertNull(changed.confirmedInstruction(proof))
+            }
+            assertNull(saved.confirmedInstruction(proof.copy(target = proof.target.copy(sourceMessage = "foreign"))))
+            assertNull(saved.copy(id = "00000000-0000-4000-8000-a00000001999").confirmedInstruction(proof))
+            assertNull(saved.savedInstructionProof(request(chime).copy(text = "Unverified input")))
+        }
+    }
+
+    @Test fun retiredInputDigestPreservesExactTextAndSourceChecks() {
+        val saved = thread()
+        assertTrue(saved.containsInputDigest("instruction", "anchor", turnInputDigest("Revise the result")))
+        assertFalse(saved.containsInputDigest("instruction", "anchor", turnInputDigest(" Revise the result")))
+        assertFalse(saved.containsInputDigest("instruction", "later", turnInputDigest("Revise the result")))
+        assertFalse(saved.containsInputDigest("other", "anchor", turnInputDigest("Revise the result")))
+        for (role in listOf("assistant", "tool")) {
+            val changed = thread(mutate = { it.getAsJsonObject("instruction").getAsJsonObject("message").getAsJsonObject("author").addProperty("role", role) })
+            assertFalse(changed.containsInputDigest("instruction", "anchor", turnInputDigest("Revise the result")))
         }
     }
 

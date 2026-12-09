@@ -1,6 +1,6 @@
 # First prompt submission report
 
-The owner reports that many initial Sends offer a retry banner and the next attempt succeeds. The exact phone error is not yet known. This remains R78; a successful emulator case alone does not establish that the physical-phone report is resolved.
+The owner reports that many initial Sends show a small popup at the top offering Resend, and clicking Resend consistently succeeds. The exact error and affected new/existing-chat scope remain unknown; the owner does not have more wording to supply. This remains R78; a successful emulator case alone does not establish that the physical-phone report is resolved.
 
 ## Reproduced preparation race
 
@@ -21,3 +21,5 @@ Preserve `no_backup/chud-synthetic-first-send-probe-v1.json` as VERIFIED and its
 The first external probe compilation used a nonexistent thread messages property and failed before any producer ran; it was corrected to the existing visibleMessages projection. A separate preparation probe compile missed the nullable conversation argument. Neither compile failure is a live account failure. Details and fixed-flag evidence stay under the configured build root's `artifacts/send-first-attempt` directory.
 
 The final clean0.1.79 build/lint/debug/test/release assembly passes146seconds, with219core cases in40suites. All23provider fixture suites pass. The selected native run has54passes and the known debug/userdebug credential socket-denial skip across55cases in122.821seconds. Native Send/configuration, READY restoration, unknown-result reopening/later typing and Settings regressions pass. The signed candidate retains the original public signer, permissions/dependencies, eleven native-library bytes and fourteen notice texts; it grows80KiB. Scoped artifact audits and publication remain separate gates.
+
+Development after0.1.81 finds the equivalent mounted-before-hydrated assumption in the shared provider-action runtime while testing Temporary Chat options. Its delayed-identity fixture fails before the correction and passes after the bounded readiness wait. This extends the existing preparation mechanism to another adapter; it is not a new attribution of the owner's unknown phone banner. See [current development evidence](temporary-creation-work.md).

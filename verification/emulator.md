@@ -2,6 +2,8 @@
 
 ## Local developer configuration
 
+Unreleased development after0.1.81 installs a schema8-capable debug build with the existing version/signing identity and retained profile. [Temporary creation notes](temporary-creation-work.md) distinguish this from published0.1.81. Preserve the current/forward-compatible source when rebuilding; do not install a schema7-only older debug binary over an opened schema8 database, reset data or remove historical operation barriers. No public APK is installed by these development checks.
+
 Machine paths live outside the checkout in `${XDG_CONFIG_HOME:-$HOME/.config}/chud/development.env`, or the file named by `CHUD_DEV_ENV`. The normal staged Gradle helper reads it. On the existing development computer this file retains the installed SDK, JDK, NDK and reference-build locations; future agents should read that local file instead of copying its values into project notes. It contains developer paths, not account credentials. Retained emulator data, private research and historical operation guards stay outside source distribution.
 
 For a new computer, set `CHUD_BUILD_ROOT`, `CHUD_JDK` and `CHUD_NDK` to its external build directory, JDK21 and pinned NDK installation. Optional `CHUD_REFERENCE_ROOT` identifies the separately prepared local-inference reference build. An example default assignment is `export CHUD_BUILD_ROOT=${CHUD_BUILD_ROOT:-$HOME/.cache/chud/build}`. Environment values can override defaults. Without local configuration the helper uses the user's cache directory and a configured JDK or `javac` from PATH. No local configuration file belongs in an APK or source archive.

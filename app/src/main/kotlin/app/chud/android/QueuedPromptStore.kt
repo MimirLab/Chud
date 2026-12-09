@@ -251,8 +251,8 @@ internal class QueuedPromptStore(private val context: Context, private val datab
         val value = item(this, account, workspace, id)
         if (value.phase != QueuedPhase.BOUND) return@transaction false
         val bound = requireNotNull(value.bound)
-        val pending = j.inspectFrozen(bound.scope, bound.operation) ?: return@transaction false
-        if (!j.finished(bound.scope, bound.operation)) return@transaction false
+        val pending = j.dependencyReference(bound.scope, bound.operation) ?: return@transaction false
+        if (!pending.finished) return@transaction false
         if (pending.state == TurnState.REJECTED) {
             // Proven non-dispatch retains the draft, but a new attempt needs explicit
             // Resume. An uncertain or accepted operation never takes this path.

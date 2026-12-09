@@ -63,8 +63,9 @@ class RegenerationSessionTest {
             assertEquals("original-model",request.configuration?.model);assertEquals("extended",request.configuration?.effort);assertEquals(work,request.configuration?.workMode)
             assertTrue(request.configuration!!.files.isEmpty());assertEquals(target,request.configuration?.regeneration)
             val disk=SqliteTurnJournal(context,name);try{
-                val stored=disk.read(request.scope,request.operationId)
-                assertEquals(request,stored.request);assertEquals(analysis,(stored.receipt as? TurnReceipt.Accepted)?.remoteTurnId);assertTrue(disk.finished(request.scope,request.operationId))
+                val stored=requireNotNull(disk.dependencyReference(request.scope,request.operationId))
+                assertEquals(request,session.completed?.request);assertEquals(analysis,(stored.receipt as? TurnReceipt.Accepted)?.remoteTurnId);assertTrue(stored.finished)
+                assertTrue(runCatching{disk.read(request.scope,request.operationId)}.isFailure)
             }finally{disk.close()}
             assertEquals(target.source.prefix,workspace.thread?.branchPrefix(reply));assertEquals(draft,store.read(address).choice);assertEquals("Keep this file.txt",store.read(address).attachments.single().name)
             context.deleteDatabase(name)
@@ -188,7 +189,7 @@ class RegenerationSessionTest {
             disk.writableDatabase.execSQL("ALTER TABLE pending_turn DROP COLUMN response_ids");disk.writableDatabase.version=6
         }
         SqliteTurnJournal(context,name).use{disk->
-            assertEquals(7,disk.writableDatabase.version);assertEquals(request,disk.read(scope,request.operationId).request)
+            assertEquals(8,disk.writableDatabase.version);assertEquals(request,disk.read(scope,request.operationId).request)
             assertEquals(listOf(analysis),disk.observedRegenerationMessages(request))
             disk.observeRegeneration(request,final);assertEquals(listOf(analysis,final),disk.observedRegenerationMessages(request))
             val bytes=disk.readableDatabase.rawQuery("SELECT response_ids FROM pending_turn",null).use{it.moveToFirst();it.getBlob(0)}

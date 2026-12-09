@@ -224,26 +224,20 @@ internal class QueuedPromptSession(
             }
             is QueueDependency.Local -> {
                 val reference = io { SqliteTurnJournal(context, database).use { journal ->
-                    val pending = journal.inspectFrozen(dependency.scope, dependency.operation)
-                    Triple(pending, journal.finished(dependency.scope, dependency.operation), pending?.let {
-                        journal.remoteConversation(dependency.scope, dependency.operation) ?: it.request.configuration?.conversationId
-                    })
-                } }
-                val pending = reference.first ?: return QueuedReplyResolution.Changed(QueuedReplyChange.PROMPT)
-                if (!reference.second) return QueuedReplyResolution.Waiting(QueuedReplyWait.RUNNING)
-                if (pending.state != TurnState.ACKNOWLEDGED) return QueuedReplyResolution.Changed(QueuedReplyChange.PROMPT)
-                val conversation = reference.third ?: return QueuedReplyResolution.Waiting(QueuedReplyWait.SAVING)
+                    journal.dependencyReference(dependency.scope, dependency.operation)
+                } } ?: return QueuedReplyResolution.Changed(QueuedReplyChange.PROMPT)
+                if (!reference.finished) return QueuedReplyResolution.Waiting(QueuedReplyWait.RUNNING)
+                if (reference.state != TurnState.ACKNOWLEDGED) return QueuedReplyResolution.Changed(QueuedReplyChange.PROMPT)
+                val conversation = reference.conversation ?: return QueuedReplyResolution.Waiting(QueuedReplyWait.SAVING)
                 val thread = workspace.turnThread(account, generation, conversation)
-                val request = pending.request
-                if (!thread.containsInput(request.operationId, request.parentMessageId, request.text))
+                if (!thread.containsInputDigest(reference.operationId, reference.parent, reference.inputDigest))
                     return QueuedReplyResolution.Changed(QueuedReplyChange.PROMPT)
-                val anchor = thread.queuedReplyAnchor(request.operationId) ?: return QueuedReplyResolution.Changed(QueuedReplyChange.BRANCH)
+                val anchor = thread.queuedReplyAnchor(reference.operationId) ?: return QueuedReplyResolution.Changed(QueuedReplyChange.BRANCH)
                 val controls = io { SqliteTurnJournal(context, "$database.steering").use { it.confirmedInstructions(account, conversation) } }
                 val verified = mutableSetOf<String>()
                 for (control in controls) {
-                    val target = control.configuration?.steering ?: continue
-                    if (thread.inputBelongsToTurn(request.operationId, target.promptNode, verified))
-                        thread.confirmedInstruction(control)?.let { verified.add(it.sourceMessageId) }
+                    if (thread.inputBelongsToTurn(reference.operationId, control.target.promptNode, verified))
+                        control.confirmed(thread)?.let { verified.add(it.sourceMessageId) }
                 }
                 thread.resolveQueuedReply(anchor, workspace.turnStreamStatus(account, generation, conversation), verified)
             }

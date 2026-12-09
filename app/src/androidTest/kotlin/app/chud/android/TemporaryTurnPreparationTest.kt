@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.test.core.app.ApplicationProvider
 import app.chud.core.TurnState
+import app.chud.core.turnInputDigest
 import app.chud.core.provider.*
 import java.io.File
 import java.util.UUID
@@ -51,7 +52,11 @@ class TemporaryTurnPreparationTest {
             assertEquals("This temporary chat changed. Refresh it before sending.", turns.error)
             SqliteTurnJournal(context, database).use {
                 assertNull(it.unfinished(account))
-                assertEquals(TurnState.REJECTED, it.read(request.scope, request.operationId).state)
+                val reference = requireNotNull(it.dependencyReference(request.scope, request.operationId))
+                assertEquals(TurnState.REJECTED, reference.state)
+                assertEquals(turnInputDigest(request.text), reference.inputDigest)
+                assertTrue(reference.finished)
+                assertNull(it.claim(request.scope, request.operationId))
             }
             val restored = NativeTurnSession(context, workspace, jobs, database)
             restored.restore(account, workspace.workspaceGeneration, composer)

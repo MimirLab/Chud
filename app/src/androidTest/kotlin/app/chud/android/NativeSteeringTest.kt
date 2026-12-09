@@ -150,10 +150,12 @@ class NativeSteeringTest {
         assertFalse(finish.isCompleted)
         val control = requireNotNull(instruction.get())
         SqliteTurnJournal(context, "$database.steering").use { journal ->
-            assertEquals(listOf(control), journal.confirmedInstructions(account, conversation))
+            val reference = journal.confirmedInstructions(account, conversation).single()
+            assertTrue(reference is InstructionReference.Verified)
+            assertEquals(control.operationId, reference.confirmed(graph(requireNotNull(original.get()), control))?.sourceMessageId)
         }
         compose.onNodeWithText("Instruction details").performClick()
-        compose.onNodeWithText("Parent verified at acceptance").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Verified in conversation").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Close").performClick()
         compose.onNodeWithContentDescription("Reading tools").performClick()
         compose.onNodeWithText("Find in conversation").performClick()

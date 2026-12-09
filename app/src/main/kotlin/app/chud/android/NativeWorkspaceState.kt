@@ -232,6 +232,9 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     internal suspend fun saveTemporaryChat(intent: TemporaryChatSaveIntent, generation: Long, grant: suspend () -> Boolean) =
         inWorkspaceScope(intent.scope, generation) { source.saveTemporaryChat(intent, grant) }
 
+    internal suspend fun temporaryChatPersonalization(account: String, generation: Long) =
+        inWorkspaceScope(account, generation) { source.temporaryChatPersonalization(account) }
+
     fun deleteTarget(item: ProviderConversation): ConversationDeleteTarget? = accountScope?.let { account ->
         if (item.id == branchDraft?.id || conversationDeleted(account, item.id)) null
         else ConversationDeleteTarget(account, workspaceGeneration, item.id, item.title)

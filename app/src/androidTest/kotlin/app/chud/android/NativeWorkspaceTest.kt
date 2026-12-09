@@ -1297,7 +1297,9 @@ class NativeWorkspaceTest {
             assertEquals("kept-file", (store.read(address).attachments.single() as ComposerAttachment.Library).file.fileId)
         }
         SqliteTurnJournal(context, draftDatabase).use { journal ->
-            assertEquals(request, journal.read(request.scope, request.operationId).request)
+            val reference = requireNotNull(journal.dependencyReference(request.scope, request.operationId))
+            assertEquals(app.chud.core.turnInputDigest(request.text), reference.inputDigest)
+            assertTrue(reference.finished)
             assertEquals(null, journal.unfinished(account))
         }
         compose.onNodeWithText("Branch 1", substring = true).performClick()
@@ -1449,7 +1451,7 @@ class NativeWorkspaceTest {
         compose.onNodeWithText("Close").performClick()
         SqliteTurnJournal(context, draftDatabase).use { journal ->
             assertEquals(null, journal.unfinished(account))
-            assertEquals(app.chud.core.TurnState.ACKNOWLEDGED, journal.read(request.scope, request.operationId).state)
+            assertEquals(app.chud.core.TurnState.ACKNOWLEDGED, journal.dependencyReference(request.scope, request.operationId)?.state)
         }
         assertEquals("library-node", reference.file.id)
     }
@@ -1981,7 +1983,8 @@ class NativeWorkspaceTest {
                 assertEquals(listOf(laterFile), entry.files)
                 assertEquals(listOf(laterFile), ComposerDraftStore(context, composerDirectory).read(entry.address).attachments)
                 SqliteTurnJournal(context, draftDatabase).use { journal ->
-                    assertEquals(app.chud.core.TurnState.ACKNOWLEDGED, journal.read(request.scope, request.operationId).state)
+                    assertEquals(app.chud.core.TurnState.ACKNOWLEDGED, journal.dependencyReference(request.scope, request.operationId)?.state)
+                    assertTrue(runCatching { journal.read(request.scope, request.operationId) }.isFailure)
                 }
             }
         } finally { jobs.coroutineContext[kotlinx.coroutines.Job]?.cancel() }
