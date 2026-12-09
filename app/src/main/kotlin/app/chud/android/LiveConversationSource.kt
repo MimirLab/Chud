@@ -205,7 +205,16 @@ internal data class EmbeddedImageTarget(
     val shared: Boolean,
     val file: app.chud.core.ConversationFile? = null,
     val post: String? = null,
-)
+    val librarySource: WritingLibraryMediaSource? = null,
+) {
+    init { require(librarySource == null || file != null && !shared && post == null && librarySource.matches(conversation, head, node, message)) }
+}
+
+/** A current document version, separate from the original reply's asset receipts. */
+internal data class WritingLibraryMediaSource(val target: WritingLibraryTarget, val version: WritingLibraryVersion) {
+    fun matches(conversation: String, head: String, node: String, message: String) =
+        target.conversation == conversation && target.head == head && target.node == node && target.message == message
+}
 
 internal sealed interface ReplyFileTarget {
     val scope: String
@@ -221,7 +230,9 @@ internal sealed interface ReplyFileTarget {
 internal data class GeneratedFileTarget(
     override val scope: String, override val conversation: String, override val head: String, override val node: String, override val message: String,
     val file: app.chud.core.ConversationFile, override val shared: Boolean, val preview: Boolean = false, override val post: String? = null,
+    val librarySource: WritingLibraryMediaSource? = null,
 ) : ReplyFileTarget {
+    init { require(librarySource == null || !shared && post == null && librarySource.matches(conversation, head, node, message)) }
     override val name: String get() = file.name
 }
 
@@ -641,7 +652,7 @@ internal class LiveConversationSource(private val context: Context, private val 
             require(target.pointer == target.file.href)
             val buffer = ByteArrayOutputStream()
             downloadFile(GeneratedFileTarget(target.scope, target.conversation, target.head, target.node, target.message,
-                target.file, target.shared, preview = true, post = target.post), MAX_EMBEDDED_IMAGE_BYTES, { metadata ->
+                target.file, target.shared, preview = true, post = target.post, librarySource = target.librarySource), MAX_EMBEDDED_IMAGE_BYTES, { metadata ->
                 if (metadata.mime !in setOf("image/png", "image/jpeg", "image/webp", "image/gif", "image/avif", "image/svg+xml", "application/octet-stream", "application/xml", "text/xml", "text/plain"))
                     throw ProviderReadFailure(-2)
             }) { buffer.write(it) }
@@ -667,8 +678,15 @@ internal class LiveConversationSource(private val context: Context, private val 
             .put("head", target.head).put("node", target.node).put("message", target.message)
             .put("shared", target.shared).put("post", target.post).put("maximum", maximum)
         when (target) {
-            is GeneratedFileTarget -> request.put("kind", "generatedFile")
-                .put("href", target.file.href).put("path", target.file.path).put("sourceDigest", target.file.sourceDigest).put("preview", target.preview)
+            is GeneratedFileTarget -> {
+                request.put("kind", "generatedFile").put("href", target.file.href).put("path", target.file.path)
+                    .put("sourceDigest", target.file.sourceDigest).put("preview", target.preview)
+                target.librarySource?.let { source ->
+                    request.put("kind", "writingLibraryFile").put("key", source.target.key).put("library", source.target.library)
+                        .put("sourceDigest", source.target.sourceDigest).put("documentDigest", target.file.sourceDigest)
+                        .put("version", JSONObject().put("file", source.version.file).put("number", source.version.number))
+                }
+            }
             is AttachmentFileTarget -> {
                 val attachment = target.attachment
                 val reference = checkNotNull(attachment.reference)

@@ -46,6 +46,7 @@ internal fun NativeWritingDocument(
     readOnlyNotice: String? = null,
     windowTag: String = "writing_document",
     documentActions: @Composable () -> Unit = {},
+    media: WritingDocumentMedia? = null,
 ) {
     val context = LocalContext.current
     val jobs = rememberCoroutineScope()
@@ -175,7 +176,9 @@ internal fun NativeWritingDocument(
             val exactBody = block.displayText?.substring(document.bodyStart, document.bodyEnd)?.removeSuffix("\n")?.removeSuffix("\r") == body
             val citations = if (!exactBody) emptyList() else block.citations.filter { it.start >= document.bodyStart && it.end <= document.bodyEnd }
                 .map { it.copy(start = it.start - document.bodyStart, end = it.end - document.bodyStart) }
-            NativeMarkdown(body, openLink, fileLinks = if (libraryBacked || !exactBody) emptySet() else fileLinks,
+            if (libraryBacked && body == loadedBody && libraryTarget != null && loadedVersion != null && media != null)
+                NativeWritingLibraryBody(body, WritingLibraryMediaSource(libraryTarget, loadedVersion), media, openLink, outline)
+            else NativeMarkdown(body, openLink, fileLinks = if (libraryBacked || !exactBody) emptySet() else fileLinks,
                 images = if (libraryBacked || !exactBody) emptyList() else block.markdownImages, imageAnchor = null, renderImage = renderImage,
                 renderInlineImage = renderImage, citations = citations, openCitation = { index ->
                     references.getOrNull(index)?.let { selectedSource = it; sourcesOpen = true }

@@ -1386,6 +1386,7 @@ private fun ColumnScope.NativeThreadScreen(
                 if (file != null && head != null) downloadFile(GeneratedFileTarget(account, sourceConversation, head,
                     source.id, source.sourceMessageId, file, shared, post = thread.sharedPost)) else openLink(href)
             }, close = { expandedDocument = null }, references = source.references, fileLinks = source.files.map { it.href }.toSet(),
+            media = if (!shared && thread.sharedPost == null) WritingDocumentMedia(account, images, downloadFile) else null,
             libraryTarget = if (!shared && head != null) source.writingLibraryTarget(sourceConversation, head, current.second) else null,
             loadLibrary = if (!shared) { target, known -> workspace.writingLibrary(account, generation, target, known) } else null,
             loadHistory = if (!shared) { target, cursor -> workspace.writingLibraryHistory(account, generation, target, cursor) } else null,

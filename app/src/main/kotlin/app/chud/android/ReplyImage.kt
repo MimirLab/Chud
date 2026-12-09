@@ -46,9 +46,13 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
+// A new graph head doesn't change an already-qualified asset's identity.
+private fun EmbeddedImageTarget.cacheIdentity() = copy(head = "", librarySource = librarySource?.let {
+        it.copy(target = it.target.copy(head = ""))
+    })
 internal class ReplyImages(context: android.content.Context, private val load: suspend (EmbeddedImageTarget) -> ByteArray) : AutoCloseable {
-    // A new graph head doesn't change an already-qualified asset's identity. Each reader/generation owns its cache.
-    private fun identity(target: EmbeddedImageTarget) = target.copy(head = "")
+    // Each reader/generation owns its cache; Library versions and text fingerprints remain in the key.
+    private fun identity(target: EmbeddedImageTarget) = target.cacheIdentity()
     private val lock = Mutex()
     private val retention = Any()
     private var closed = false
@@ -232,7 +236,7 @@ private fun GalleryImage(
     modifier: Modifier, thumbnail: Boolean = false, load: Boolean = true,
 ) {
     // Head refreshes leave the displayed bitmap and in-flight identity stable.
-    val identity = target.copy(head = "")
+    val identity = target.cacheIdentity()
     var bitmap by remember(images, identity, thumbnail) { mutableStateOf(images.cached(target, thumbnail)) }
     var failed by remember(images, identity, thumbnail) { mutableStateOf(false) }
     var attempt by remember(images, identity, thumbnail) { mutableIntStateOf(0) }

@@ -349,7 +349,7 @@
         return { end, send };
     };
 
-    const streamMedia = async (port, session, stream, response, mime, maximum, allowEmpty = false) => {
+    const streamMedia = async (port, session, stream, response, mime, maximum, allowEmpty = false, completeCheck) => {
         if (!response.body) throw { code: -2 };
         const length = response.headers.get("Content-Encoding") ? null : response.headers.get("Content-Length");
         if (length !== null && (!/^\d+$/.test(length) || Number(length) < (allowEmpty ? 0 : 1) || Number(length) > maximum)) throw { code: -2 };
@@ -363,6 +363,8 @@
                 if (cookie("_account") !== session.choice) throw { code: 409 };
                 if (block.done) {
                     if (total < (allowEmpty ? 0 : 1) || length !== null && total !== Number(length)) throw { code: -2 };
+                    if (completeCheck) await completeCheck();
+                    if (cookie("_account") !== session.choice) throw {code: 409};
                     port.postMessage("D");
                     return;
                 }
@@ -510,7 +512,7 @@
         return { target, messages };
     };
 
-    const transferOriginalFile = async (port, session, stream, route, maximum) => {
+    const transferOriginalFile = async (port, session, stream, route, maximum, completeCheck) => {
         const { end } = stream;
         let asset;
         for (let attempt = 0; attempt < 5; attempt++) {
@@ -533,7 +535,7 @@
             headers: local ? session.headers : {}, signal: end.signal });
         if (!response.ok) throw { code: response.status };
         const mime = response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() || "application/octet-stream";
-        await streamMedia(port, session, stream, response, mime, maximum, true);
+        await streamMedia(port, session, stream, response, mime, maximum, true, completeCheck);
     };
 
     const attachmentMime = /^[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,62}\/[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,126}$/;
@@ -638,7 +640,7 @@
         return texts;
     };
 
-    const writingLibrary = async (session, signal) => {
+    const qualifyWritingLibrary = async (session, signal) => {
         const {id, head, node, message, key, library, sourceDigest, known} = request;
         if (!request.scope || request.shared === true || request.post != null || !uuid.test(id) ||
             ![head, node, message, library].every(fileNodeId) || typeof key !== "string" || key.length > 8192 ||
@@ -653,11 +655,42 @@
             if ((await writingSource(text, target.metadata)).digest === sourceDigest) qualified = true;
         }
         if (!qualified) throw {code: 409};
+        return {id, library, sourceDigest, known};
+    };
+    const writingLibrary = async (session, signal) => {
+        const {id, library, sourceDigest, known} = await qualifyWritingLibrary(session, signal);
         if (request.kind === "writingLibraryHistory") return {library, source_digest: sourceDigest,
             ...await readLibraryHistory(session, library, request.cursor ?? null, signal)};
         if (request.kind === "writingLibraryHistorical") return {library, source_digest: sourceDigest,
             ...await readHistoricalLibrary(session, {id, library, version: request.version, cursor: request.cursor ?? null}, signal)};
         return readCurrentLibrary(session, {id, library, sourceDigest, known, preview: request.kind === "writingLibraryPreview"}, signal);
+    };
+
+    const writingLibraryFile = async (port, session) => {
+        const {href, path, maximum, version, documentDigest} = request;
+        if (typeof href !== "string" || !href.startsWith("sandbox:/") || href.startsWith("sandbox://") || href.length > 8192 ||
+            typeof path !== "string" || decodeURIComponent(href.slice(8)) !== path ||
+            /[\u0000-\u001f\u007f-\u009f\\]/.test(path) || path.split("/").includes("..") || path.endsWith("/") ||
+            !fileNodeId(version?.file) || !Number.isSafeInteger(version.number) || version.number < 0 ||
+            typeof documentDigest !== "string" || !/^[a-f0-9]{64}$/.test(documentDigest) ||
+            !Number.isSafeInteger(maximum) || maximum < 1 || request.known != null) throw {code: -1};
+        const stream = streamingPort(port), {end} = stream;
+        const same = value => value?.file === version.file && (value.number ?? value.version) === version.number;
+        try {
+            const binding = await qualifyWritingLibrary(session, end.signal);
+            const current = await readCurrentLibrary(session, binding, end.signal);
+            const destinations = [href, href.replace(/[()]/g, value => "\\" + value)];
+            if (!same(current) || await writingHash(current.content) !== documentDigest ||
+                !destinations.some(value => current.content.includes(value))) throw {code: 409};
+            // Reuse the message-scoped resolver. Original-preview receipts cannot
+            // choose a file ID for a link in a different Library version.
+            const route = "/backend-api/conversation/" + binding.id + "/interpreter/download?" + new URLSearchParams({
+                message_id: request.message, sandbox_path: path, download_intent: request.preview === true ? "false" : "true"});
+            await transferOriginalFile(port, session, stream, route, maximum, async () => {
+                await qualifyWritingLibrary(session, end.signal);
+                if (!same(await readLibraryCurrentVersion(session, binding.library, end.signal))) throw {code: 409};
+            });
+        } finally { end.abort(); }
     };
 
     const writingSaveSource = async (session, signal, exact = true) => {
@@ -1894,6 +1927,10 @@
             }
             if (request.kind === "generatedFile") {
                 await generatedFile(port, session);
+                return;
+            }
+            if (request.kind === "writingLibraryFile") {
+                await writingLibraryFile(port, session);
                 return;
             }
             if (request.kind === "messageAttachment") {
