@@ -81,7 +81,8 @@ internal sealed interface ComposerAttachment {
 }
 
 internal data class ComposerDraftSnapshot(val choice: ComposerModelChoice?, val attachments: List<ComposerAttachment>,
-                                        val context: ComposerNewChatContext = ComposerNewChatContext())
+                                        val context: ComposerNewChatContext = ComposerNewChatContext(),
+                                        val tool: app.chud.core.ComposerToolChoice? = null)
 
 internal class ComposerDraftStore(context: Context, directory: String = "composer-drafts") {
     private val resolver = context.applicationContext.contentResolver
@@ -107,7 +108,12 @@ internal class ComposerDraftStore(context: Context, directory: String = "compose
             require(file.baseFile.length() <= 1024 * 1024)
             ComposerNewChatContext.fromJson(decode(file.readFully(), address.identity() + "new-chat-context"))
         } catch (_: FileNotFoundException) { ComposerNewChatContext() }
-        ComposerDraftSnapshot(choice, attachments, context)
+        val tool = try {
+            val file = AtomicFile(File(directory, "tool")); require(file.baseFile.length() <= 8192)
+            val value = decode(file.readFully(), address.identity() + "composer-tool")
+            value.asComposerTool()
+        } catch (_: FileNotFoundException) { null }
+        ComposerDraftSnapshot(choice, attachments, context, tool)
     }
 
     suspend fun context(address: ComposerAddress, context: ComposerNewChatContext) = access(address) { directory ->
@@ -134,6 +140,17 @@ internal class ComposerDraftStore(context: Context, directory: String = "compose
         }
     }
 
+    suspend fun tool(address: ComposerAddress, tool: app.chud.core.ComposerToolChoice?) = access(address) { directory ->
+        val file = AtomicFile(File(directory, "tool"))
+        if (tool == null) file.delete()
+        else {
+            val bytes = metadataCipher.seal(tool.json().toString(), address.identity() + "composer-tool")
+            require(bytes.size <= 8192)
+            val out = file.startWrite()
+            try { out.write(bytes); file.finishWrite(out) } catch (failure: Exception) { file.failWrite(out); throw failure }
+        }
+    }
+
     /** A queue owns its own immutable bytes and checkpoints at the same authenticated origin. */
     suspend fun snapshotTo(address: ComposerAddress, target: ComposerDraftStore, snapshot: ComposerDraftSnapshot, owner: String? = null) = access(address) { source ->
         val destination = target.directory(address)
@@ -153,6 +170,12 @@ internal class ComposerDraftStore(context: Context, directory: String = "compose
             FileOutputStream(File(pending, "context")).use { output ->
                 output.write(metadataCipher.seal(snapshot.context.toJson().toString(), address.identity() + "new-chat-context"))
                 output.fd.sync()
+            }
+            snapshot.tool?.let { tool ->
+                FileOutputStream(File(pending, "tool")).use { output ->
+                    output.write(metadataCipher.seal(tool.json().toString(), address.identity() + "composer-tool"))
+                    output.fd.sync()
+                }
             }
             if (owner != null) {
                 require(UUID.fromString(owner).toString() == owner)

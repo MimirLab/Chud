@@ -88,12 +88,12 @@ internal class QueuedPromptSession(
             return
         }
         val choice = ComposerModelChoice(model.id, model.title, effort?.id, effort?.label)
-        val draft = QueuedDraft(UUID.randomUUID().toString(), text, entry.address, choice, model.workMode, project, files.map { it.queueFingerprint() })
+        val draft = QueuedDraft(UUID.randomUUID().toString(), text, entry.address, choice, model.workMode, project, files.map { it.queueFingerprint() }, tool = entry.tool)
         enqueuing = true; entry.busy = true; error = null
         enqueueJob = jobs.launch {
             var saved = false
             try {
-                source.snapshotTo(entry.address, snapshotStore(draft), ComposerDraftSnapshot(choice, files, frozenContext), draft.snapshot)
+                source.snapshotTo(entry.address, snapshotStore(draft), ComposerDraftSnapshot(choice, files, frozenContext, draft.tool), draft.snapshot)
                 if (!current(account, generation)) return@launch
                 io { store.enqueue(account, account, dependency, draft) }
                 saved = true
@@ -267,7 +267,7 @@ internal class QueuedPromptSession(
         val composer = ComposerSession(store)
         val entry = composer.entry(draft.origin)
         composer.load(entry)
-        check(entry.loaded && entry.choice == draft.choice)
+        check(entry.loaded && entry.choice == draft.choice && entry.tool == draft.tool)
         val actual = entry.files.associateBy { it.id }
         check(actual.size == entry.files.size && actual.keys.all { key -> draft.files.any { it.id == key } })
         entry.files = draft.files.mapNotNull { expected ->

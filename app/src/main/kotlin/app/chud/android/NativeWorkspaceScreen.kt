@@ -98,6 +98,8 @@ import app.chud.core.ConversationImage
 import app.chud.core.provider.ProviderConversation
 import app.chud.core.provider.ProviderModel
 import app.chud.core.provider.ProviderThread
+import app.chud.core.provider.writingLibraryTarget
+import app.chud.core.provider.writingSaveTarget
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -165,6 +167,10 @@ internal fun NativeWorkspaceScreen(
     val shares = remember(workspace, turnDatabase) { ReplyShareSession(workspace, scope,
         ReplyShareJournal(context, if (turnDatabase == "turn-outbox.db") "reply-share-actions" else "$turnDatabase.shares")) }
     LaunchedEffect(account, generation) { shares.bind(account, generation) }
+    val writingSaves = remember(workspace, turnDatabase) { WritingSaveSession(workspace, scope,
+        WritingSaveJournal(context, if (turnDatabase == "turn-outbox.db") "writing-saves" else "$turnDatabase.writing-saves")) }
+    LaunchedEffect(account, generation) { writingSaves.bind(account, generation) }
+    DisposableEffect(writingSaves) { onDispose(writingSaves::dispose) }
     val branches = remember(workspace, turnDatabase) { BranchSession(workspace, scope) }
     LaunchedEffect(account, generation, composer) { branches.bind(account, generation, composer) }
     LaunchedEffect(turns.completed?.request?.operationId) {
@@ -314,6 +320,8 @@ internal fun NativeWorkspaceScreen(
                 composer.uploadLibraryFile(entry, file, workspace, generation, retryTransfer = true)
             },
             dictation = dictation,
+            tools = workspace.composerTools,
+            toolTarget = workspace.composerToolsTarget(entry),
             browseProjects = if (entry.address.conversation == null) ({ keyboard?.hide(); projectTarget = entry }) else null,
             modelPicker = {
                 if (workspace.modelsOpen && modelTarget === entry) ComposerModelPicker(workspace, entry, composer)
@@ -392,6 +400,7 @@ internal fun NativeWorkspaceScreen(
                 NativeQueuedPrompts(queue, account, generation)
                 ProjectSourceStatus(projectSources)
                 ReplyShareStatus(shares)
+                if (account != null && (writingSaves.pending != null || writingSaves.notice != null)) WritingSaveStatus(writingSaves)
                 if (account != null) ConversationDeleteStatus(deletions)
                 if (turns.pending?.request?.takeIf { it.configuration?.branchTarget != null }?.scope?.conversation?.conversation != branches.draft?.id || branches.draft == null) BranchStatus(branches)
                 val pendingHome = turns.pending?.takeIf { turns.address?.conversation == null && turns.visible() }
@@ -437,6 +446,7 @@ internal fun NativeWorkspaceScreen(
                             branches = branches,
                             regenerations = regenerations,
                             shares = shares,
+                            writingSaves = writingSaves,
                             generation = generation,
                         )
                     }
@@ -479,7 +489,7 @@ internal fun NativeWorkspaceScreen(
                             },
                             send = { if (entry != null) turns.send(entry, promptDraft, composer) },
                             sendEnabled = entry != null && account != null && queue.ready && queue.matchesScope(account, generation) &&
-                                !queue.processing && !turns.occupied && regenerations.ready && !regenerations.occupied && entry.loaded && !entry.busy) {
+                                !queue.processing && !turns.occupied && regenerations.ready && !regenerations.occupied && entry.loaded && !entry.busy && workspace.composerToolReady(entry)) {
                             if (entry != null) composerActions(entry, promptDraft, true)
                             else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween) {
@@ -792,6 +802,7 @@ private fun ColumnScope.NativeThreadScreen(
     branches: BranchSession,
     regenerations: RegenerationSession,
     shares: ReplyShareSession,
+    writingSaves: WritingSaveSession,
     generation: Long,
 ) {
     val shared = destination is ChatGptLink.SharedConversation || destination is ChatGptLink.SharedPost
@@ -809,6 +820,7 @@ private fun ColumnScope.NativeThreadScreen(
     }
     var alternateHead by rememberSaveable { mutableStateOf(reply.parent.takeIf { !reply.follows && it != thread.selectedHead }) }
     val head = alternateHead?.takeIf(thread::hasNode) ?: thread.selectedHead
+    val currentCopyContext by rememberUpdatedState(Triple(account, generation, sourceConversation to head))
     val branchTargets = remember(thread, head, shared, branchDraft) { if (shared || branchDraft != null) emptyMap() else thread.branchTargets(head) }
     LaunchedEffect(thread.id, head, thread.projectId) {
         projectSources.view(if (shared || branchDraft != null) null else thread.id, head)
@@ -957,9 +969,11 @@ private fun ColumnScope.NativeThreadScreen(
         base.map { previous -> updated[previous.sourceMessageId]?.copy(id = previous.id, parent = previous.parent) ?: previous } +
             incoming.filter { item -> base.none { it.sourceMessageId == item.sourceMessageId } }
     }
-    val galleries = remember(messages) { messages.replyGalleries() }
+    val galleries = remember(messages, shared) { messages.replyGalleries(includeLibraryPreviews = shared) }
     // The reading view outlives lazy-row recycling, but never its source or workspace.
     var expandedPrompt by remember(account, thread.id, generation) { mutableStateOf<ExpandedPromptView?>(null) }
+    var expandedDocument by remember(account, thread.id, generation) { mutableStateOf<ExpandedWritingView?>(null) }
+    val writingPreviewPermits = remember(account, sourceConversation, generation) { kotlinx.coroutines.sync.Semaphore(4) }
     val promptView = expandedPrompt?.takeIf { selected -> messages.any(selected::matches) }
     LaunchedEffect(messages, expandedPrompt) { if (expandedPrompt != null && promptView == null) expandedPrompt = null }
     val galleryStates = remember(account, thread.id, generation) { mutableMapOf<String, ReplyGalleryState>() }
@@ -1224,6 +1238,22 @@ private fun ColumnScope.NativeThreadScreen(
                             activeGallery = anchor
                         }
                     },
+                    readDocument = { _, document -> expandedDocument = ExpandedWritingView(message.id, message.sourceMessageId, document.key, document.index) },
+                    copyReply = if (!shared && head != null) {
+                        {
+                            val expected = Triple(account, generation, sourceConversation to head)
+                            val content = currentWritingReplyCopy(message, sourceConversation, head) { target, known ->
+                                workspace.writingLibrary(account, generation, target, known)
+                            }
+                            check(currentCopyContext == expected)
+                            content
+                        }
+                    } else null,
+                    libraryPreview = if (!shared) { document ->
+                        NativeWritingPreview(if (head != null) message.writingLibraryTarget(sourceConversation, head, document) else null,
+                            writingPreviewPermits, expandedDocument == null && activeGallery == null,
+                            load = { target, known -> workspace.writingLibraryPreview(account, generation, target, known) }, openLink = openLink)
+                    } else null,
                     editPrompt = if (!shared && branchDraft == null && !turns.occupied && !regenerations.occupied && !externallyActive && incoming.none { it.sourceMessageId == message.sourceMessageId })
                         thread.promptEdit(message.id, head)?.let { target -> {
                             val saved = editDrafts[message.id]
@@ -1327,7 +1357,7 @@ private fun ColumnScope.NativeThreadScreen(
                     }
                 } },
                 sendEnabled = queue.ready && queue.matchesScope(account, generation) && !queue.processing && !steering.occupied &&
-                    regenerations.ready && !regenerations.occupied && (instructionMode || !turns.occupied && !externallyActive) && entry?.loaded == true && !entry.busy,
+                    regenerations.ready && !regenerations.occupied && (instructionMode || !turns.occupied && !externallyActive) && entry?.loaded == true && !entry.busy && (instructionMode || workspace.composerToolReady(entry)),
                 sendLabel = if (instructionMode) "Send instruction" else "Send message",
                 queue = if (queueHere && entry != null && queueDependency != null) { field ->
                     queue.enqueue(entry, field, composer, composerStorage, queueDependency,
@@ -1341,7 +1371,44 @@ private fun ColumnScope.NativeThreadScreen(
         }
     }
     promptView?.content?.invoke { expandedPrompt = null }
+    expandedDocument?.let { selected ->
+        val source = messages.firstOrNull { it.id == selected.node && it.sourceMessageId == selected.message }
+        val candidates = source?.blocks?.flatMap { block -> block.documents.map { block to it } }.orEmpty()
+            .filter { (_, document) -> if (selected.key == null) document.index == selected.index else document.key == selected.key }
+        val current = candidates.firstOrNull { it.second.index == selected.index } ?: candidates.singleOrNull()
+        LaunchedEffect(selected, current?.second?.key, current?.second?.index) {
+            if (current != null && selected.key == null && current.second.key != null)
+                expandedDocument = selected.copy(key = current.second.key, index = current.second.index)
+        }
+        if (source != null && current != null) NativeWritingDocument(current.first, current.second,
+            openLink = { href ->
+                val file = source.files.firstOrNull { it.href == href }
+                if (file != null && head != null) downloadFile(GeneratedFileTarget(account, sourceConversation, head,
+                    source.id, source.sourceMessageId, file, shared, post = thread.sharedPost)) else openLink(href)
+            }, close = { expandedDocument = null }, references = source.references, fileLinks = source.files.map { it.href }.toSet(),
+            libraryTarget = if (!shared && head != null) source.writingLibraryTarget(sourceConversation, head, current.second) else null,
+            loadLibrary = if (!shared) { target, known -> workspace.writingLibrary(account, generation, target, known) } else null,
+            loadHistory = if (!shared) { target, cursor -> workspace.writingLibraryHistory(account, generation, target, cursor) } else null,
+            loadHistorical = if (!shared) { target, cursor, version -> workspace.writingLibraryHistorical(account, generation, target, cursor, version) } else null,
+            openHistoryLink = openLink,
+            saveTarget = if (!shared && branchDraft == null && head != null) source.writingSaveTarget(sourceConversation, head, current.second) else null,
+            saves = if (!shared && branchDraft == null) writingSaves else null,
+            renderImage = { asset ->
+                if (head != null) ReplyInlineImage(images, EmbeddedImageTarget(account, sourceConversation, head, source.id,
+                    source.sourceMessageId, asset.assetPointer, shared, asset.file, post = thread.sharedPost), asset) {
+                    val anchor = imageGroups[source.id to asset.assetPointer]
+                    val selected = galleryGroups[anchor]?.firstOrNull { it.node == source.id && it.image.assetPointer == asset.assetPointer }
+                    if (anchor != null && selected != null) {
+                        galleryStates.getOrPut(anchor) { ReplyGalleryState(selected.key) }.selected = selected.key
+                        expandedDocument = null; activeGallery = anchor
+                    }
+                }
+            })
+        else LaunchedEffect(selected) { expandedDocument = null }
+    }
 }
+
+private data class ExpandedWritingView(val node: String, val message: String, val key: String?, val index: Int)
 
 private typealias PromptReaderContent = @Composable (() -> Unit) -> Unit
 private data class ExpandedPromptView(val source: ConversationMessage, val content: PromptReaderContent) {
@@ -1373,6 +1440,9 @@ private fun ConversationTurn(
     renderImage: @Composable (ConversationImage) -> Unit,
     renderInlineImage: @Composable (ConversationImage) -> Unit,
     editPrompt: (() -> Unit)?,
+    readDocument: (app.chud.core.ConversationBlock, app.chud.core.WritingDocument) -> Unit,
+    libraryPreview: (@Composable (app.chud.core.WritingDocument) -> Unit)? = null,
+    copyReply: (suspend () -> String)? = null,
     sourceAction: @Composable (() -> Unit)? = null,
     branchAction: @Composable (() -> Unit)? = null,
     retryAction: @Composable (() -> Unit)? = null,
@@ -1438,11 +1508,11 @@ private fun ConversationTurn(
                             verticalArrangement = Arrangement.spacedBy(9.dp),
                         ) {
                             MessageAttachmentCards(message.attachments, downloadAttachment)
-                            MessageContent(message, openLink, imageAnchor, renderImage, renderInlineImage)
+                            MessageContent(message, openLink, imageAnchor, renderImage, renderInlineImage, readDocument, libraryPreview)
                         }
                     }
                     if (message.authorRole == "assistant" && (sourceAction != null || branchAction != null || shareAction != null || message.generation != null || message.blocks.any { !it.displayText.isNullOrBlank() })) {
-                        ReplyActions(message, playbackAction, playAudio, openDetails, sourceAction, branchAction, retryAction, shareAction)
+                        ReplyActions(message, playbackAction, playAudio, openDetails, sourceAction, branchAction, retryAction, shareAction, copyReply)
                     }
                 }
             }
@@ -1460,15 +1530,33 @@ private fun ReplyActions(
     branchAction: @Composable (() -> Unit)? = null,
     retryAction: @Composable (() -> Unit)? = null,
     shareAction: @Composable (() -> Unit)? = null,
+    copyReply: (suspend () -> String)? = null,
 ) {
     val context = LocalContext.current
+    val jobs = rememberCoroutineScope()
+    val currentMessage by rememberUpdatedState(message)
+    var copyJob by remember(message.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var copyError by remember(message.id) { mutableStateOf<String?>(null) }
     var options by remember { mutableStateOf(false) }
     FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (message.blocks.any { !it.displayText.isNullOrBlank() }) {
             WorkspaceIconButton(WorkspaceGlyph.COPY, "Copy reply", {
-                val text = message.textWithSources()
-                copyChatText(context, "ChatGPT reply", text)
-            })
+                val source = message
+                copyError = null
+                val task = jobs.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                    try {
+                        val text = copyReply?.invoke() ?: source.textWithSources()
+                        if (currentMessage != source) copyError = "The reply changed. Copy it again."
+                        else copyChatText(context, "ChatGPT reply", text)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (failure: Exception) { copyError = if (failure is WritingReplyCopyTooLarge)
+                        "This reply is too large to copy at once. Open a document to copy or download it."
+                        else "Couldn’t load the current document for Copy. Open it or try again." }
+                }
+                copyJob = task
+                task.invokeOnCompletion { if (copyJob === task) copyJob = null }
+                task.start()
+            }, enabled = copyJob == null)
         }
         if (playAudio != null) {
             WorkspaceIconButton(playbackAction.glyph, playbackAction.label, { playAudio(false) })
@@ -1490,6 +1578,8 @@ private fun ReplyActions(
         branchAction?.invoke()
         retryAction?.invoke()
         shareAction?.invoke()
+        if (copyJob != null) TextButton(onClick = { copyJob?.cancel() }) { Text("Cancel Copy") }
+        copyError?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -1500,6 +1590,8 @@ internal fun MessageContent(
     imageAnchor: ConversationImage?,
     renderImage: @Composable (ConversationImage) -> Unit,
     renderInlineImage: @Composable (ConversationImage) -> Unit,
+    readDocument: ((app.chud.core.ConversationBlock, app.chud.core.WritingDocument) -> Unit)? = null,
+    libraryPreview: (@Composable (app.chud.core.WritingDocument) -> Unit)? = null,
 ) {
     val anchorBlock = message.blocks.indexOfFirst { it.image == imageAnchor && imageAnchor != null || imageAnchor in it.markdownImages }
     var showSources by remember(message.id) { mutableStateOf(false) }
@@ -1518,11 +1610,13 @@ internal fun MessageContent(
                 block.markdownImages, imageAnchor.takeIf { index == anchorBlock }, renderImage, renderInlineImage,
                 block.citations, { reference ->
                     message.references.getOrNull(reference)?.let { selectedSource = it; showSources = true }
-                })
+                }, documents = block.documents, openDocument = readDocument?.let { open -> { document -> open(block, document) } },
+                libraryPreview = libraryPreview)
             else -> Text(when (block.kind) {
                 "image_asset_pointer" -> "Image attachment"
                 "audio_asset_pointer" -> "Audio attachment"
                 "interactive" -> "A readable version of this interactive reply isn’t available yet."
+                "writing_unavailable" -> "Saved document unavailable. Refresh this conversation to try again."
                 else -> "Content unavailable in this view"
             }, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

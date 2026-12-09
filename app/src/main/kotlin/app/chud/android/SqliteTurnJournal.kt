@@ -298,6 +298,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
         .put("composerParent", composerParent)
         .put("queuedDraftId", queuedDraftId)
         .put("disabledPluginIds", disabledPluginIds?.let(::JSONArray))
+        .put("tool", tool?.json())
         .put("branchTarget", branchTarget?.json())
         .put("regeneration", regeneration?.json())
         .put("files", JSONArray(files.map { file -> JSONObject().put("file", file.fileId)
@@ -316,6 +317,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
         if (isNull("disabledPluginIds")) null else getJSONArray("disabledPluginIds").let { list -> List(list.length(), list::getString) },
         optJSONObject("branchTarget")?.branchTarget(),
         optJSONObject("regeneration")?.regenerationTarget(),
+        composerTool(),
     )
 
     private fun JSONObject.optional(key: String): String? = if (isNull(key)) null else getString(key)

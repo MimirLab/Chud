@@ -16,6 +16,8 @@ data class ConversationBlock(
     val image: ConversationImage? = null,
     val markdownImages: List<ConversationImage> = emptyList(),
     val citations: List<CitationAnchor> = emptyList(),
+    val documents: List<WritingDocument> = emptyList(),
+    val sourceDigest: String? = null,
 )
 
 data class ConversationImage(
@@ -62,6 +64,9 @@ data class ConversationMessage(
     val blocksRegeneration: Boolean = false,
     val shareSnapshot: String? = null,
     val speechEligible: Boolean = true,
+    val writingBlocks: app.chud.core.provider.WritingBlockCatalogue = app.chud.core.provider.WritingBlockCatalogue.Empty,
+    /** Shared immutable rendering basis for writing patches; visit-only, never a second account archive. */
+    val writingSourceBlocks: List<ConversationBlock>? = null,
 )
 
 /** A normalized page. The web adapter, rather than the UI, translates the provider's format. */

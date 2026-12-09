@@ -2,7 +2,7 @@
 
 Public repository: https://github.com/MimirLab/Chud
 
-The first public testing release is [v0.1.73](https://github.com/MimirLab/Chud/releases/tag/v0.1.73). Install `Chud-0.1.73.apk` on Android14 or newer. Later public builds retain this release signing identity. Developer/debug installations use a different certificate; preserve their existing profiles and local data when testing a public build on a separate phone.
+The first public testing release was [v0.1.73](https://github.com/MimirLab/Chud/releases/tag/v0.1.73). Use the permanent update source below or the newest published release for the current build. Later public builds retain the original release signing identity. Developer/debug installations use a different certificate; preserve their existing profiles and local data when testing a public build on a separate phone.
 
 ## Update source
 
@@ -30,6 +30,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Native documents and composer tools — v0.1.77
+
+The v0.1.77 testing build (versionCode78) adds native writing panels, an independent Markdown editor/Preview/Undo/Redo, current Library previews/full Copy, paged version history and explicit conditional Restore. Account-advertised composer tools keep their choice with drafts and queued prompts. The README, guide and synthetic images reflect these controls. The same signing identity and permanent Obtainium source deliver the update. [Release verification](native-documents-tools-0.1.77.md) separates controlled tests, the authenticated message Save/Search checks and remaining Library/physical-device qualifications.
+
 ## Individual chat deletion — v0.1.76
 
 The [v0.1.76 update](https://github.com/MimirLab/Chud/releases/tag/v0.1.76) adds native Delete in the reader menu, History long-press and archived list. The confirmation offers current-account file cleanup and explicit status checks for uncertainty. Target-scoped cleanup protects unrelated drafts, queued prompts and playback. VersionCode77 uses the existing public signer and permanent Obtainium source. [Implementation and verification](conversation-deletion-0.1.76.md) distinguish controlled native/provider-adapter evidence from pending fresh authenticated and physical-device results.
@@ -50,6 +54,8 @@ The [v0.1.74 update](https://github.com/MimirLab/Chud/releases/tag/v0.1.74) allo
 4. Verify signature/certificate, nondebuggable manifest, native ELF/ZIP16KiB alignment and packaged notices. Generate `SHA256SUMS` from the exact signed download. Run `scripts/audit-publication.py` on that APK and create the source candidate through its exporter. Review content and all images as well as pattern results.
 5. Commit exactly the admitted source candidate files. Tag the matching commit. Create a draft GitHub release, attach the signed APK and checksum file, verify the assets, then publish it with the intended early-testing/stable designation. Keep the permanent update source and Obtainium import in the release notes. Publish increasing version codes and one universal APK per release so existing installations can update and updaters can choose the installer. Check anonymous repository/release access, verify that the update source selects the new release and download the published APK to compare its digest.
 6. Record the tag, commit, APK/certificate digests, build/tests, source audit and remaining qualifications in external evidence. Keep account access and uncertain-operation receipts intact. Public issue forms support feedback; security reports use GitHub private vulnerability reporting.
+
+An emulator installation or local APK is not a published update. Report those checkpoints separately from a tagged, published GitHub release. Verify the newest publicly discoverable APK after publication; the Obtainium source cannot deliver unpublished working-tree changes.
 
 ## Initial testing scope
 

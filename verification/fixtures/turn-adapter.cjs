@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 assert.equal(typeof vm.SyntheticModule, 'function', 'Run node --experimental-vm-modules verification/fixtures/turn-adapter.cjs');
 const {webcrypto, createHash} = require('node:crypto');
-const source = fs.readFileSync('app/src/main/assets/turn-source.js', 'utf8');
+const toolsSource = fs.readFileSync('app/src/main/assets/composer-tools.js', 'utf8');
+const source = fs.readFileSync('app/src/main/assets/turn-source.js', 'utf8').replace('/*CHUD_COMPOSER_TOOLS*/','return ('+toolsSource+')(input);');
 const scopeHash = createHash('sha256').update(JSON.stringify(['fixture-user', 'fixture-account'])).digest('hex');
 const input = '00000000-0000-4000-8000-a00000001004';
 const parent = '00000000-0000-4000-8000-a00000001020';
@@ -26,6 +27,7 @@ async function run(overrides = {}, mode = 'success') {
     let calls = 0;
     let steers = 0;
     let graphReads = 0;
+    let toolReads = 0;
     let projectReads = 0;
     let pluginReads = 0;
     let resumes = 0;
@@ -40,6 +42,8 @@ async function run(overrides = {}, mode = 'success') {
     const closed = new Promise(resolve => { resolveClosed = resolve; });
     let activityReceived;
     const activityObserved = new Promise(resolve => { activityReceived = resolve; });
+    let replyReceived;
+    const replyDelivered = new Promise(resolve => { replyReceived = resolve; });
     const port = {onmessage: null, close: resolveClosed, postMessage(frame) {
         if (frame.startsWith('C')) { buffer += frame.slice(1); return; }
         assert.equal(frame, 'D');
@@ -48,6 +52,7 @@ async function run(overrides = {}, mode = 'success') {
         assert.equal(event.scope, request.scope);
         events.push(event);
         if (event.type === 'activity') activityReceived();
+        if (event.type === 'message' && event.message.id === 'reply') replyReceived();
         queueMicrotask(() => {
             if (event.type === 'ready' && !['unpermitted', 'edit-unpermitted', 'edit-work-unpermitted', 'steer-unpermitted', 'queue-unpermitted', 'regen-unpermitted'].includes(mode)) port.onmessage({data: 'P'});
             if (event.type === 'ready' && ['unpermitted', 'edit-unpermitted', 'edit-work-unpermitted', 'steer-unpermitted', 'queue-unpermitted', 'regen-unpermitted'].includes(mode)) queueMicrotask(() => port.onmessage({data: 'X'}));
@@ -63,6 +68,7 @@ async function run(overrides = {}, mode = 'success') {
     const token = {id: 'app-scope'};
     const chain = new Map([[token.id, {token}]]);
     const scope = {get(key) {
+        if (key === 'capability') return {isCapable: mode !== 'tool-account-denied' && !(mode === 'tool-capability-changed' && toolReads > 1)};
         return key === 'account' ? 'fixture-account' : key === 'user' ? 'fixture-user' : service;
     }};
     let streamOptions;
@@ -101,9 +107,19 @@ async function run(overrides = {}, mode = 'success') {
             options.onUpdate({type: 'async-status', conversationId: conversation, asyncStatus: 'STREAMING', internal: 'UNQUALIFIED_EVENT_BODY'});
             options.onUpdate({type: 'unknown-event', conversationId: conversation, internal: 'UNQUALIFIED_EVENT_BODY'});
             if (mode === 'live') await activityObserved;
+            const writingPatch = (key, content) => ({type:'writing-blocks-metadata-patch',conversationId:conversation,
+                patch:{type:'writing_blocks_metadata_patch',message_id:'reply',writing_blocks:{[key]:{index:0,content}}}});
+            if (mode === 'writing-before-message') options.onUpdate(writingPatch('doc','Superseded hint'));
             if (!request.configuration.regeneration) options.onUpdate({type: 'message', conversationId: conversation, message: {id: input, author: {role: 'user'}, content: {content_type: 'text', parts: [request.text]}}});
             options.onUpdate({type: 'message', conversationId: conversation, message: {id: 'reply', author: {role: 'assistant'}, content: {content_type: 'text', parts: ['First']}}});
             options.onUpdate({type: 'message', conversationId: conversation, message: {id: 'reply', author: {role: 'assistant'}, content: {content_type: 'text', parts: ['Final']}}});
+            if (mode.startsWith('writing-') && mode !== 'writing-before-message') {
+                if (mode === 'writing-separate') await replyDelivered;
+                options.onUpdate(writingPatch('first','First document'));
+                options.onUpdate(writingPatch('second','Second document'));
+                if (mode === 'writing-replaced') options.onUpdate({type:'message',conversationId:conversation,
+                    message:{id:'reply',author:{role:'assistant'},content:{content_type:'text',parts:['Fresh full snapshot']},metadata:{writing_blocks:{}}}});
+            }
             if (mode !== 'stop') options.onComplete({reason: 'done'});
             return {streamRequestId: 'fixture-stream'};
         },
@@ -116,6 +132,12 @@ async function run(overrides = {}, mode = 'success') {
     };
     const Request = {async safeGet(path, options) {
         options.assertRequestCurrent();
+        if (path === '/system_hints') {
+            toolReads++;
+            assert.equal(options.parameters.query.mode,'basic');assert.equal(options.parameters.query.exclude_logo,true);
+            return {system_hints:mode==='tool-removed'||mode==='tool-removed-after-permission'&&toolReads>1?[]:
+                [{system_hint:request.configuration.tool,name:'Synthetic tool',required_features:[],required_models:[],required_conversation_modes:[],allow_in_temporary_chat:mode!=='tool-temporary-denied'}]};
+        }
         if (path === '/gizmos/{gizmo_id_or_short_url}') {
             projectReads++;
             assert.equal(options.parameters.path.gizmo_id_or_short_url, request.configuration.projectId);
@@ -128,11 +150,13 @@ async function run(overrides = {}, mode = 'success') {
             return {plugins:mode==='context-plugin-missing'||mode==='context-plugin-removed-after-permit'&&pluginReads>1?[]:[{id:'plugin-off'}],
                 pagination:{next_page_token:mode==='context-plugin-cycle'?'again':null}};
         }
-        if (path === '/models') return {default_model_slug: 'fixture-model', versions: [{enabled: true, slugs: ['fixture-model']}],
-            models: [{slug: 'fixture-model', is_work_mode_model: mode.startsWith('edit-work-') || !mode.startsWith('edit') && mode !== 'regen-chat', thinking_efforts: [{thinking_effort: 'extended'}]}]};
+        if (path === '/models') return {default_model_slug: mode==='tool-model-withdrawn-after-permission'&&toolReads>1?'another-model':'fixture-model',
+            versions: [{enabled: !(mode==='tool-model-withdrawn-after-permission'&&toolReads>1), slugs: ['fixture-model']}],
+            models: [{slug: 'fixture-model', is_work_mode_model: mode.startsWith('tool') ? request.configuration.workMode : mode.startsWith('edit-work-') || !mode.startsWith('edit') && mode !== 'regen-chat', thinking_efforts: [{thinking_effort: 'extended'}]}]};
         if (path === '/settings/user') return {settings: {model_picker_reasoning_effort_visibility: {enabled: ['high']}}};
         if (path === '/conversation/{conversation_id}') {
             graphReads++;
+            if (mode.startsWith('tool')) return {conversation_id:conversation,gizmo_id:request.configuration.projectId??null,is_temporary_chat:mode==='tool-temporary-denied',mapping:{[parent]:{}}};
             if (mode.startsWith('regen')) {
                 const target = request.configuration.regeneration, reply = target.source.reply;
                 const prompt = {id: parent, author:{role:'user'}, content:{content_type:'multimodal_text',parts:['Original prompt']},metadata:{system_hints:['search','reason'],attachments:[{id:'original-file',name:'Original.txt'}]}};
@@ -221,6 +245,7 @@ async function run(overrides = {}, mode = 'success') {
         throw new Error('Unexpected fixture route');
     }};
     const modules = {'rxj0': {j: () => false, f: (hints, locked) => {assert.equal(locked,false);return hints;}}, 'OWtl': {a: token}, 'kCjN': {a: () => scope}, 'r3oB': {a: 'service'},
+        'StMt':{a:'capability'},
         'hx97': {b: thread => {
             let cursor = thread.current_node;
             let metadata;
@@ -548,5 +573,33 @@ async function run(overrides = {}, mode = 'success') {
     const regenCancelled=await run(regenOverride,'regen-unpermitted');regenCases++;assert.equal(regenCancelled.calls,0);
     const regenText=await run({...regenOverride,text:'Never submit this as a prompt'},'regen-work');regenCases++;assert.equal(regenText.calls,0);
     const regenConflict=await run({...regenOverride,configuration:{...regenOverride.configuration,files:[{fileId:'never'}]}},'regen-work');regenCases++;assert.equal(regenConflict.calls,0);
-    process.stdout.write(`Turn adapter fixtures passed (${83+regenCases} cases).\n`);
+    let writingCases=0;
+    for (const mode of ['writing-batched','writing-separate']) {
+        const result=await run({},mode);writingCases++;
+        const reply=result.events.find(e=>e.type==='message'&&e.message.id==='reply');
+        assert.equal(reply.message.content.parts[0],'Final');
+        const frame=mode==='writing-batched'?reply:result.events.find(e=>e.type==='writing');
+        assert.equal(frame.conversation,conversation);
+        assert.deepEqual(frame.writingPatches.map(p=>Object.keys(p.writing_blocks)[0]),['first','second']);
+        assert.ok(frame.writingPatches.every(p=>p.message_id==='reply'));
+        assert.equal(mode==='writing-batched'?result.events.filter(e=>e.type==='writing').length:reply.writingPatches,mode==='writing-batched'?0:undefined);
+    }
+    for (const mode of ['writing-before-message','writing-replaced']) {
+        const result=await run({},mode);writingCases++;
+        const reply=result.events.find(e=>e.type==='message'&&e.message.id==='reply');
+        assert.equal(reply.writingPatches,undefined,mode);
+        assert.equal(result.events.filter(e=>e.type==='writing').length,0,mode);
+        assert.equal(reply.message.content.parts[0],mode==='writing-replaced'?'Fresh full snapshot':'Final');
+    }
+    let toolCases=0;
+    for(const hint of ['search','picture_v2','note','tatertot','tasks']){
+        const r=await run({configuration:{model:'fixture-model',effort:'extended',workMode:true,conversationId:conversation,files:[],tool:hint}},'tool');
+        assert.equal(r.calls,1,hint);assert.deepEqual(Array.from(r.sent.system_hints),[hint]);assert.deepEqual(Array.from(r.sent.messages[0].metadata.system_hints),[hint]);
+        assert.equal(r.sent.messages[0].content.parts.at(-1),'Synthetic request');assert.equal(r.sent.model,'fixture-model');assert.equal(r.sent.thinking_effort,'extended');toolCases++;
+    }
+    for(const mode of ['tool-removed','tool-removed-after-permission','tool-account-denied','tool-capability-changed','tool-temporary-denied','tool-model-withdrawn-after-permission']){
+        const r=await run({configuration:{model:'fixture-model',effort:'extended',workMode:true,conversationId:conversation,files:[],tool:'picture_v2'}},mode);
+        assert.equal(r.calls,0,mode);assert.equal(r.events.at(-1).dispatched,false);toolCases++;
+    }
+    process.stdout.write(`Turn adapter fixtures passed (${83+regenCases+writingCases+toolCases} cases).\n`);
 })().catch(error => { process.stderr.write(error.stack + '\n'); process.exitCode = 1; });

@@ -10,8 +10,13 @@ const scope = createHash('sha256').update(JSON.stringify(['synthetic', account])
 const href = 'sandbox:/mnt/data/fixture.zip';
 const sourceText = '[Packet](' + href + ')';
 const widgetProgram = '<box>' + sourceText + 'DIL.render()</box>';
-const textFor = mode => mode === 'reference' ? '[Packet][file]\n\n[file]: ' + href : sourceText;
-const digestFor = mode => createHash('sha256').update(textFor(mode)).digest('hex');
+const writingText = ':::writing{id="doc"}\nOriginal document\n:::';
+const writingRecords = mode => ({doc: {id: 'doc', index: '0', content: mode === 'writing-changed' ? 'Changed ' + sourceText : sourceText,
+    ...(mode === 'writing-malformed' ? {title: false} : {})}});
+const hash = value => createHash('sha256').update(value).digest('hex');
+const textFor = mode => mode === 'writing-empty' ? '' : mode.startsWith('writing') ? writingText : mode === 'reference' ? '[Packet][file]\n\n[file]: ' + href : sourceText;
+const digestFor = mode => mode.startsWith('writing') && mode !== 'writing-old-digest' ?
+    hash('chud-writing-source-v1\n' + hash(textFor(mode)) + '\n' + hash('doc') + ':0:' + hash('doc') + ':' + hash(sourceText) + '\n') : hash(textFor(mode));
 const path = '/mnt/data/fixture.zip';
 const asset = 'https://files.oaiusercontent.com/synthetic/fixture.zip?signature=synthetic';
 const body = Uint8Array.from({length: 140031}, (_, i) => i * 31);
@@ -39,11 +44,14 @@ async function run(mode = 'ok', overrides = {}) {
                 prompt: {parent: 'prior', message: {author: {role: 'user'}}},
                 later: {parent: 'reply', message: {author: {role: 'assistant'}, metadata: {code_interpreter_file_links: {[path]: 'file_FOREIGN_LATER'}}}},
                 reply: {parent: 'prompt', message: {id: 'message', author: {role: 'assistant'},
-                    channel: mode === 'hidden' ? 'analysis' : 'final', content: {content_type: 'text', ...(mode === 'inline-text' ? {text: sourceText} : {parts: [mode.startsWith('widget') ? widgetProgram : mode === 'missing' ? 'Changed reply' : textFor(mode)]})},
+                    channel: mode === 'hidden' ? 'analysis' : 'final', content: {content_type: 'text', ...(mode === 'inline-text' ? {text: sourceText} : {parts: mode === 'writing-empty' ? [] : [mode.startsWith('widget') ? widgetProgram : mode === 'missing' ? 'Changed reply' : textFor(mode)]})},
                     ...(mode.startsWith('widget') ? {metadata: {model_dil_v2: {
                         ...(mode === 'widget-missing' ? {} : {fallbackMarkdown: mode === 'widget-empty' ? '' : mode === 'widget-malformed' ? false :
                             mode === 'widget-changed' ? 'Changed ' + sourceText : mode === 'widget-escaped' ? '[Packet](<escape>' + href + '</escape>)' : sourceText})
-                    }}} : mode === 'file-id' ? {metadata: {code_interpreter_file_links: {[path]: 'file_fixture'}}} : {})}},
+                    }}} : mode === 'preamble' ? {metadata: {is_thinking_preamble_message: true}} :
+                        mode === 'optimistic' ? {metadata: {codex_optimistic_steering_assistant: true}} :
+                        mode.startsWith('writing') ? {metadata: {writing_blocks: writingRecords(mode)}} :
+                        mode === 'file-id' ? {metadata: {code_interpreter_file_links: {[path]: 'file_fixture'}}} : {})}},
             },
         });
         if (address.includes('/interpreter/download?')) {
@@ -82,7 +90,7 @@ async function run(mode = 'ok', overrides = {}) {
 
 const suiteTimer = setTimeout(() => {throw new Error('File adapter fixture timed out');}, 25000);
 (async () => {
-    for (const mode of ['ok', 'unknown', 'empty', 'file-id', 'prior-receipt', 'later-receipt', 'reference', 'inline-text', 'preview', 'warming', 'widget', 'widget-escaped']) for (const shared of [false, true]) {
+    for (const mode of ['ok', 'unknown', 'empty', 'file-id', 'prior-receipt', 'later-receipt', 'reference', 'inline-text', 'preview', 'warming', 'widget', 'widget-escaped', 'writing', 'writing-empty']) for (const shared of [false, true]) {
         const {frames} = await run(mode, {shared});
         assert.equal(frames.at(-1), 'D');
         assert.equal(JSON.parse(frames[0].slice(1)).mime, 'application/zip');
@@ -98,11 +106,13 @@ const suiteTimer = setTimeout(() => {throw new Error('File adapter fixture timed
         ['preparing', 'E425'], ['file-not-found', 'E404'], ['prepare-scope-change', 'E409'], ['truncated', 'E-2'], ['ok', 'E-2', {maximum: 10}], ['scope-change', 'E409'], ['cancel', 'E0'],
         ['widget-empty','E409'],['widget-missing','E409'],['widget-malformed','E409'],['widget-changed','E409'],
         ['widget','E409',{sourceDigest:createHash('sha256').update(widgetProgram).digest('hex')}],
+        ['writing-changed','E409'], ['writing-malformed','E409'], ['writing-old-digest','E409'],
+        ['preamble','E409'], ['optimistic','E409'],
     ]) {
         const {frames, calls} = await run(mode, overrides);
         assert.equal(frames.at(-1), expected, mode);
         if (expected === 'E409' && mode !== 'scope-change') assert.ok(!calls.includes(asset));
         assert.ok(!calls.includes('https://example.invalid/secret'));
     }
-    console.log('Passed 46 generated-file cases: owned/shared, readable widget source and escapes, rejected raw widget authority, receipt/file routes, exact bytes, lengths, branch/message guards, expiry, bounds, cancellation and scope change.');
+    console.log('Passed 55 generated-file cases: owned/shared, saved and metadata-only writing overrides with changed/malformed/old-source rejection, hidden/preamble/optimistic source rejection, readable widget source, receipt/file routes, exact bytes, branch/message guards, expiry, bounds, cancellation and scope change.');
 })().then(() => clearTimeout(suiteTimer), error => {clearTimeout(suiteTimer); console.error(error); process.exitCode = 1;});

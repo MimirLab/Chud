@@ -73,7 +73,7 @@ import kotlinx.coroutines.CancellationException
 
 internal enum class WorkspaceGlyph {
     HISTORY, OPTIONS, SEARCH, RIGHT, EXPAND, CLOSE, SAVE, HOME, CHAT, COPY, SPEAKER, DOWN, ACCOUNT, LINK, PAUSE, ADD,
-    FOLDER, PHOTO, FILE, CAMERA, SKETCH, BACK, MICROPHONE, SEND, SHARE, FULLSCREEN, SETTINGS, ATTACH, PLAY, SKIP_BACK, SKIP_FORWARD, HEADPHONES, USAGE, SHIELD, ARCHIVE, APPEARANCE, REFRESH,
+    FOLDER, PHOTO, FILE, CAMERA, SKETCH, BACK, MICROPHONE, SEND, SHARE, FULLSCREEN, SETTINGS, ATTACH, PLAY, SKIP_BACK, SKIP_FORWARD, HEADPHONES, USAGE, SHIELD, ARCHIVE, APPEARANCE, REFRESH, DOWNLOAD,
 }
 
 @Composable
@@ -114,6 +114,10 @@ internal fun WorkspaceIcon(glyph: WorkspaceGlyph) {
             drawLine(color, at(x, y), at(toX, toY), 1.65.dp.toPx(), StrokeCap.Round)
         }
         when (glyph) {
+            WorkspaceGlyph.DOWNLOAD -> {
+                stroke(12f, 3f, 12f, 15f); stroke(7f, 10f, 12f, 15f); stroke(17f, 10f, 12f, 15f)
+                stroke(4f, 16f, 4f, 21f); stroke(4f, 21f, 20f, 21f); stroke(20f, 21f, 20f, 16f)
+            }
             WorkspaceGlyph.ATTACH,WorkspaceGlyph.PLAY,WorkspaceGlyph.SKIP_BACK,WorkspaceGlyph.SKIP_FORWARD,WorkspaceGlyph.HEADPHONES,WorkspaceGlyph.USAGE,WorkspaceGlyph.SHIELD,WorkspaceGlyph.ARCHIVE,WorkspaceGlyph.APPEARANCE,WorkspaceGlyph.REFRESH -> Unit
             WorkspaceGlyph.SETTINGS -> {
                 drawCircle(color, 6.8f * size.width / 24f, at(12f, 12f), style = Stroke(1.65.dp.toPx()))

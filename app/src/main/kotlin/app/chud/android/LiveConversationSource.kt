@@ -53,7 +53,18 @@ import app.chud.core.provider.savedMemories
 import app.chud.core.provider.historyMatches
 import app.chud.core.provider.libraryFiles
 import app.chud.core.provider.libraryUpload
+import app.chud.core.provider.WritingLibraryTarget
+import app.chud.core.provider.WritingLibraryVersion
+import app.chud.core.provider.WritingLibraryObservation
+import app.chud.core.provider.writingLibrary
+import app.chud.core.provider.writingLibraryPreview
+import app.chud.core.provider.WritingLibraryPreview
+import app.chud.core.provider.WritingLibraryHistory
+import app.chud.core.provider.WritingLibraryHistorical
+import app.chud.core.provider.writingLibraryHistory
+import app.chud.core.provider.writingLibraryHistorical
 import app.chud.core.provider.modelCatalogue
+import app.chud.core.provider.composerTools
 import app.chud.core.provider.projectThreads
 import app.chud.core.provider.projects
 import app.chud.core.provider.plugins
@@ -163,6 +174,15 @@ internal interface ConversationFeed {
         checkpoint: suspend (AttachmentUpload) -> Unit,
     ): ProviderLibraryUpload
     suspend fun libraryNode(scope: String, libraryId: String, fileId: String): ProviderLibraryFile
+    suspend fun writingLibrary(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryObservation = throw ProviderReadFailure(-3)
+    suspend fun writingLibraryPreview(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryPreview = throw ProviderReadFailure(-3)
+    suspend fun writingLibraryHistory(scope: String, target: WritingLibraryTarget, cursor: String?): WritingLibraryHistory = throw ProviderReadFailure(-3)
+    suspend fun writingLibraryHistorical(scope: String, target: WritingLibraryTarget, cursor: String?, version: WritingLibraryVersion): WritingLibraryHistorical = throw ProviderReadFailure(-3)
+    suspend fun saveWriting(intent: WritingSaveIntent, content: String, grant: suspend () -> Boolean): WritingSaveResult = throw ProviderReadFailure(-3)
+    suspend fun restoreWriting(intent: WritingSaveIntent, cursor: String?, grant: suspend () -> Boolean): WritingSaveResult = throw ProviderReadFailure(-3)
+    suspend fun writingSaveObservation(scope: String, target: app.chud.core.provider.WritingSaveTarget): WritingSaveObservation = throw ProviderReadFailure(-3)
+    suspend fun composerTools(scope: String, target: app.chud.core.provider.ComposerToolsTarget): app.chud.core.provider.ProviderComposerTools = throw ProviderReadFailure(-3)
+    suspend fun cachedComposerTools(scope: String): app.chud.core.provider.ProviderComposerTools? = null
     suspend fun embeddedImage(target: EmbeddedImageTarget): ByteArray
     suspend fun downloadFile(target: ReplyFileTarget, maximum: Long,
         metadata: (ReplyFileMetadata) -> Unit, write: suspend (ByteArray) -> Unit): Long = throw ProviderReadFailure(-3)
@@ -223,6 +243,12 @@ internal class LiveConversationSource(private val context: Context, private val 
     private var replyShareTransport: LiveConversationSource? = null
     private var conversationDeletionTransport: LiveConversationSource? = null
     private val conversationDeletionLock = Mutex()
+    private var writingLibraryTransport: LiveConversationSource? = null
+    private val writingLibraryLock = Mutex()
+    private var writingSaveTransport: LiveConversationSource? = null
+    private val writingSaveLock = Mutex()
+    private val composerToolsLock = Mutex()
+    private var composerToolsTransport: LiveConversationSource? = null
     private var dotMessageTransport: LiveConversationSource? = null
     private val document get() = if (runtimeBacked) "https://chatgpt.com/" else DOCUMENT
     override val followsConversations = true
@@ -282,7 +308,7 @@ internal class LiveConversationSource(private val context: Context, private val 
     private var imageTransport: LiveConversationSource? = null
     private val origin = "https://chatgpt.com".toUri()
     private val ui = Handler(Looper.getMainLooper())
-    private val script by lazy { context.assets.open("conversation-source.js").bufferedReader().use { it.readText() } }
+    private val script by lazy { context.providerScript("conversation-source.js") }
     private var view: WebView? = null
     private var readiness: CompletableDeferred<Unit>? = null
     private var closeRequest: (() -> Unit)? = null
@@ -355,6 +381,44 @@ internal class LiveConversationSource(private val context: Context, private val 
     }
 
     override suspend fun models(scope: String): List<ProviderModel> = modelCatalogue(scope).models
+
+    override suspend fun composerTools(scope: String, target: app.chud.core.provider.ComposerToolsTarget): app.chud.core.provider.ProviderComposerTools = composerToolsLock.withLock {
+        if (closed) throw ProviderReadFailure(0)
+        val transport = LiveConversationSource(context, runtimeBacked = true); composerToolsTransport = transport
+        try {
+            val request = JSONObject().put("kind", "composerTools").put("target", target.json())
+            val wire = transport.readWire(request, scope, cancelRemote = true)
+            val result = withContext(Dispatchers.Default) { decode(wire, scope).composerTools(target) }
+            if (wire.toByteArray(Charsets.UTF_8).size <= 128 * 1024) withContext(Dispatchers.IO) {
+                val file = composerToolsCache(scope)
+                try {
+                    val out = file.startWrite()
+                    try { out.write(wire.toByteArray(Charsets.UTF_8)); file.finishWrite(out) }
+                    catch (failure: IOException) { file.failWrite(out) }
+                } catch (_: IOException) { /* A failed optional metadata cache does not discard live tools. */ }
+            }
+            result
+        } finally { withContext(NonCancellable + Dispatchers.Main.immediate) {
+            transport.close(); if (composerToolsTransport === transport) composerToolsTransport = null
+        } }
+    }
+
+    override suspend fun cachedComposerTools(scope: String): app.chud.core.provider.ProviderComposerTools? = withContext(Dispatchers.IO) {
+        val file = composerToolsCache(scope)
+        if (!file.baseFile.isFile || file.baseFile.length() > 128 * 1024) return@withContext null
+        runCatching {
+            val wire = file.readFully().toString(Charsets.UTF_8)
+            val value = JSONObject(wire).getJSONObject("payload").getJSONObject("target")
+            val target = app.chud.core.provider.ComposerToolsTarget(value.getString("model"), if (value.isNull("project")) null else value.getString("project"),
+                value.getBoolean("workMode"), value.getBoolean("temporary"))
+            decode(wire, scope).composerTools(target)
+        }.getOrNull()
+    }
+    private fun composerToolsCache(scope: String): AtomicFile {
+        require(scope.matches(Regex("[a-f0-9]{64}")))
+        // One last catalogue, not a durable inventory of models/projects or tool metadata.
+        return AtomicFile(File(context.noBackupFilesDir, "composer-tools-$scope.json"))
+    }
 
     override suspend fun modelCatalogue(scope: String): ModelCatalogue {
         val wire = readWire(JSONObject().put("kind", "models"), scope, cancelRemote = false)
@@ -485,6 +549,90 @@ internal class LiveConversationSource(private val context: Context, private val 
         val node = read(request, scope).libraryFiles().items.single()
         check(node.id == libraryId && node.fileId == fileId)
         return node
+    }
+
+    override suspend fun writingLibrary(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryObservation =
+        writingLibraryRead(scope, target, known, "writingLibrary") { writingLibrary(target, known) }
+
+    override suspend fun writingLibraryPreview(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryPreview =
+        writingLibraryRead(scope, target, known, "writingLibraryPreview") { writingLibraryPreview(target, known) }
+
+    override suspend fun writingLibraryHistory(scope: String, target: WritingLibraryTarget, cursor: String?): WritingLibraryHistory =
+        writingLibraryRead(scope, target, null, "writingLibraryHistory", { put("cursor", cursor) }) { writingLibraryHistory(target, cursor) }
+
+    override suspend fun writingLibraryHistorical(scope: String, target: WritingLibraryTarget, cursor: String?, version: WritingLibraryVersion): WritingLibraryHistorical =
+        writingLibraryRead(scope, target, null, "writingLibraryHistorical", {
+            put("cursor", cursor); put("version", JSONObject().put("file", version.file).put("number", version.number))
+        }) { writingLibraryHistorical(target, version) }
+
+    private suspend fun <T> writingLibraryRead(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?,
+        kind: String, configure: JSONObject.() -> Unit = {}, decode: ProviderResponse.() -> T): T = writingLibraryLock.withLock {
+        // A document transfer must not occupy the foreground conversation's request lane.
+        if (closed) throw ProviderReadFailure(0)
+        val transport = LiveConversationSource(context)
+        writingLibraryTransport = transport
+        try {
+            val request = JSONObject().put("kind", kind).put("id", target.conversation).put("head", target.head)
+                .put("node", target.node).put("message", target.message).put("key", target.key).put("library", target.library)
+                .put("sourceDigest", target.sourceDigest)
+            if (known != null) request.put("known", JSONObject().put("file", known.file).put("number", known.number))
+            request.configure()
+            transport.read(request, scope, cancelRemote = true).decode()
+        } finally {
+            if (writingLibraryTransport === transport) writingLibraryTransport = null
+            withContext(NonCancellable + Dispatchers.Main.immediate) { transport.close() }
+        }
+    }
+
+    override suspend fun saveWriting(intent: WritingSaveIntent, content: String, grant: suspend () -> Boolean): WritingSaveResult {
+        require(intent.restoreVersion == null)
+        return changeWriting(intent, "saveWriting", { put("content", content) }, grant)
+    }
+
+    override suspend fun restoreWriting(intent: WritingSaveIntent, cursor: String?, grant: suspend () -> Boolean): WritingSaveResult {
+        require(intent.restoreVersion != null)
+        return changeWriting(intent, "restoreWriting", { put("cursor", cursor) }, grant)
+    }
+
+    private suspend fun changeWriting(intent: WritingSaveIntent, kind: String, configure: JSONObject.() -> Unit,
+        grant: suspend () -> Boolean): WritingSaveResult = writingSaveLock.withLock {
+        if (closed) throw ProviderReadFailure(0)
+        val transport = LiveConversationSource(context); writingSaveTransport = transport
+        try {
+            val request = intent.target.json().put("kind", kind).put("operation", intent.operation).put("intent", intent.json()).apply(configure)
+            val value = transport.permittedAction(request, intent.scope, intent.operation, grant)
+            val acknowledged = value.getBoolean("acknowledged"); val refused = value.getBoolean("refused")
+            val dispatched = value.getBoolean("dispatched")
+            require(!acknowledged || dispatched && !refused)
+            val number = if (value.isNull("restoredNumber")) null else value.get("restoredNumber").let { raw ->
+                require(raw is Number)
+                raw.toDouble().also { require(it.isFinite() && it in 0.0..9007199254740991.0 && it % 1.0 == 0.0) }.toLong()
+            }
+            require(number == null || intent.restoreVersion != null)
+            WritingSaveResult(acknowledged, refused, dispatched, value.optInt("code"), value.optJSONObject("receipt")?.writingVersion(), number)
+        } finally { withContext(NonCancellable + Dispatchers.Main.immediate) {
+            transport.close(); if (writingSaveTransport === transport) writingSaveTransport = null
+        } }
+    }
+
+    override suspend fun writingSaveObservation(scope: String, target: app.chud.core.provider.WritingSaveTarget): WritingSaveObservation = writingSaveLock.withLock {
+        if (closed) throw ProviderReadFailure(0)
+        val transport = LiveConversationSource(context); writingSaveTransport = transport
+        try {
+            val packet = transport.readWire(target.json().put("kind", "writingSaveObservation"), scope, cancelRemote = true)
+            val data = JSONObject(packet).also { require(it.getString("scope") == scope) }.getJSONObject("payload")
+            val digest = if (data.isNull("digest")) null else data.getString("digest").also { require(it.matches(Regex("[a-f0-9]{64}"))) }
+            WritingSaveObservation(digest, data.optJSONObject("version")?.writingVersion()).also { require((target.library == null) == (it.version == null)) }
+        } finally { withContext(NonCancellable + Dispatchers.Main.immediate) {
+            transport.close(); if (writingSaveTransport === transport) writingSaveTransport = null
+        } }
+    }
+
+    private fun JSONObject.writingVersion(): WritingLibraryVersion {
+        val file = getString("file").also { require(it.matches(Regex("[A-Za-z0-9_-]{1,192}"))) }
+        val raw = get("number"); require(raw is Number)
+        val number = raw.toDouble().also { require(it.isFinite() && it in 0.0..9007199254740991.0 && it % 1.0 == 0.0) }.toLong()
+        return WritingLibraryVersion(file, number)
     }
 
     override suspend fun embeddedImage(target: EmbeddedImageTarget): ByteArray = withContext(Dispatchers.Main.immediate) {
@@ -986,6 +1134,12 @@ internal class LiveConversationSource(private val context: Context, private val 
 
     fun close() {
         closed = true
+        writingLibraryTransport?.close()
+        writingLibraryTransport = null
+        writingSaveTransport?.close()
+        writingSaveTransport = null
+        composerToolsTransport?.close()
+        composerToolsTransport = null
         dotMessageTransport?.close()
         dotMessageTransport = null
         replyShareTransport?.close()

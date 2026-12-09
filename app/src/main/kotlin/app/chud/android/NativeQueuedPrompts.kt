@@ -57,7 +57,7 @@ internal fun NativeQueuedPrompts(queue: QueuedPromptSession, account: String?, g
                     items(chain.sortedBy { it.position }, key = { it.id }) { item ->
                         Column(Modifier.fillMaxWidth().testTag("queued_message_${item.id}")) {
                             Text(item.preview, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(item.choice.title, item.choice.effortLabel).joinToString(" · "), style = MaterialTheme.typography.labelMedium)
+                            Text(listOfNotNull(item.choice.title, item.choice.effortLabel, item.tool?.title).joinToString(" · "), style = MaterialTheme.typography.labelMedium)
                             if (item.fileCount > 0) Text("${item.fileCount} attached ${if (item.fileCount == 1) "file" else "files"}", style = MaterialTheme.typography.bodySmall)
                             Text(when (item.phase) {
                                 QueuedPhase.QUEUED -> "Waiting"
@@ -90,7 +90,7 @@ internal fun NativeQueuedPrompts(queue: QueuedPromptSession, account: String?, g
         val parts = remember(draft.id, draft.text) { draft.text.chunked(4096).withIndex().toList() }
         AlertDialog(onDismissRequest = { inspecting = null }, title = { Text("Queued message") }, text = {
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-            item { Text(listOfNotNull(draft.choice.title, draft.choice.effortLabel).joinToString(" · "), style = MaterialTheme.typography.labelLarge) }
+            item { Text(listOfNotNull(draft.choice.title, draft.choice.effortLabel, draft.tool?.title).joinToString(" · "), style = MaterialTheme.typography.labelLarge) }
             items(parts, key = { it.index }) { part -> SelectionContainer { Text(part.value) } }
             items(draft.files, key = { it.id }) { file -> Text(file.name, style = MaterialTheme.typography.bodySmall) }
         }

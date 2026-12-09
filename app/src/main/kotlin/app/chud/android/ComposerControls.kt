@@ -54,6 +54,7 @@ internal class ComposerControlsState(val address: ComposerAddress) {
     var choice by mutableStateOf<ComposerModelChoice?>(null)
     var files by mutableStateOf<List<ComposerAttachment>>(emptyList())
     var context by mutableStateOf(ComposerNewChatContext())
+    var tool by mutableStateOf<app.chud.core.ComposerToolChoice?>(null)
     var error by mutableStateOf<String?>(null)
 }
 
@@ -71,6 +72,7 @@ internal class ComposerSession(private val store: ComposerDraftStore) {
             entry.choice = snapshot.choice
             entry.files = snapshot.attachments
             entry.context = snapshot.context
+            entry.tool = snapshot.tool
             entry.loaded = true
         }
     }
@@ -88,17 +90,23 @@ internal class ComposerSession(private val store: ComposerDraftStore) {
             entry.context = value
         }
 
+    suspend fun tool(entry: ComposerControlsState, value: app.chud.core.ComposerToolChoice?): Boolean =
+        update(entry, "Chud couldn’t save the tool choice.") { store.tool(entry.address, value); entry.tool = value }
+
     suspend fun removeSentFiles(entry: ComposerControlsState, ids: List<String>) {
         for (id in ids) store.remove(entry.address, id)
         entry.files = entry.files.filterNot { it.id in ids }
     }
 
     suspend fun carryChoice(from: ComposerControlsState, address: ComposerAddress) {
-        val choice = from.choice ?: return
+        val choice = from.choice
+        val tool = from.tool
+        if (choice == null && tool == null) return
         val next = entry(address)
         while (next.busy) kotlinx.coroutines.delay(10)
         load(next)
-        if (next.choice == null) choose(next, choice)
+        if (next.choice == null && choice != null) choose(next, choice)
+        if (next.tool == null && tool != null) this.tool(next, tool)
     }
 
     suspend fun attach(entry: ComposerControlsState, documents: List<Uri>) {
@@ -255,6 +263,8 @@ internal fun ComposerActions(
     retryLibraryTransfer: suspend (ComposerAttachment.Local) -> Unit,
     dictation: DictationActions,
     browseProjects: (() -> Unit)? = null,
+    tools: ComposerToolDirectory? = null,
+    toolTarget: app.chud.core.provider.ComposerToolsTarget? = null,
     modelPicker: @Composable () -> Unit,
 ) = key(entry) {
     val scope = rememberCoroutineScope()
@@ -262,6 +272,18 @@ internal fun ComposerActions(
     var uploadTarget by remember { mutableStateOf<ComposerAttachment.Local?>(null) }
     var uploadJob by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(session, entry) { session.load(entry) }
+    LaunchedEffect(tools, toolTarget, entry.address.scope) { tools?.select(toolTarget) }
+    LaunchedEffect(menuOpen) { if (menuOpen) tools?.refresh() }
+    val toolCatalogue = tools?.snapshot?.takeIf { it.target == toolTarget }
+    entry.tool?.let { selected ->
+        val available = toolCatalogue?.tools?.firstOrNull { it.id == selected.id }
+        Row(Modifier.fillMaxWidth().padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(available?.title ?: selected.title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            if (available?.available != true) Text(if (available == null && tools?.busy == true) "Checking…" else "Unavailable here",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            WorkspaceIconButton(WorkspaceGlyph.CLOSE, "Clear tool choice", { scope.launch { session.tool(entry, null) } }, !entry.busy)
+        }
+    }
     if (entry.files.isNotEmpty()) {
         LazyRow(
             Modifier.fillMaxWidth().padding(top = 6.dp),
@@ -353,7 +375,7 @@ internal fun ComposerActions(
             Box {
                 MekIconButton(WorkspaceGlyph.ATTACH,"Open composer actions",{ menuOpen = true },
                     enabled=entry.loaded&&!entry.busy,active=false)
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.widthIn(min = 180.dp)) {
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, modifier = Modifier.widthIn(min = 180.dp).testTag("composer_actions_menu")) {
                     DropdownMenuItem(text = { Text("Photos") }, leadingIcon = { WorkspaceIcon(WorkspaceGlyph.PHOTO) }, onClick = {
                         menuOpen = false
                         attach(entry, ComposerDocumentSource.PHOTOS)
@@ -366,6 +388,30 @@ internal fun ComposerActions(
                         menuOpen = false
                         library(entry)
                     })
+                    if (tools != null) {
+                        DropdownMenuItem(text = { Text("Automatic tools") }, trailingIcon = { if (entry.tool == null) Text("✓", Modifier.semantics { contentDescription = "Selected" }) },
+                            onClick = { menuOpen = false; scope.launch { session.tool(entry, null) } }, enabled = !entry.busy)
+                        toolCatalogue?.tools?.forEach { tool ->
+                            DropdownMenuItem(text = {
+                                Column {
+                                    Text(tool.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    val detail = if (tool.available) tool.description else when (tool.unavailable) {
+                                        app.chud.core.provider.ComposerToolUnavailable.ACCOUNT -> "Unavailable for this account"
+                                        app.chud.core.provider.ComposerToolUnavailable.MODEL -> "Unavailable for this model"
+                                        app.chud.core.provider.ComposerToolUnavailable.MODE -> "Unavailable in this chat"
+                                        app.chud.core.provider.ComposerToolUnavailable.TEMPORARY -> "Unavailable in Temporary Chat"
+                                        null -> null
+                                    }
+                                    detail?.let { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }, leadingIcon = { WorkspaceIcon(when (tool.id) { "picture_v2" -> WorkspaceGlyph.PHOTO; "search" -> WorkspaceGlyph.SEARCH; "note" -> WorkspaceGlyph.FILE; else -> WorkspaceGlyph.CHAT }) },
+                                trailingIcon = { if (entry.tool?.id == tool.id) Text("✓", Modifier.semantics { contentDescription = "Selected" }) },
+                                enabled = !entry.busy && tool.available,
+                                onClick = { menuOpen = false; scope.launch { session.tool(entry, app.chud.core.ComposerToolChoice(tool.id, tool.title)) } })
+                        }
+                        if (toolCatalogue == null || tools.error != null) DropdownMenuItem(text = { Text(if (tools.busy) "Loading tools…" else "Refresh tools") },
+                            enabled = !tools.busy && toolTarget != null, onClick = { tools.refresh(force = true) })
+                    }
                     DropdownMenuItem(text = { Text("Camera") }, leadingIcon = { WorkspaceIcon(WorkspaceGlyph.CAMERA) }, onClick = {
                         menuOpen = false
                         camera(entry)

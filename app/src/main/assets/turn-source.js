@@ -1,6 +1,7 @@
 (request) => {
     if (location.origin !== "https://chatgpt.com" || !request?.nonce || !request.scope) return false;
     const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+    const composerToolOffers = input => { /*CHUD_COMPOSER_TOOLS*/ throw {code: 415}; };
     const receive = async event => {
         if (event.data !== request.nonce || event.ports.length !== 1) return;
         window.removeEventListener("message", receive);
@@ -109,6 +110,16 @@
                     if (["async-status", "main-stream-complete", "response-terminated", "complete"].includes(update.type)) {
                         emit("activity:" + update.type, {type: "activity", conversation, update: {type: update.type,
                             ...(typeof update.asyncStatus === "string" ? {status: update.asyncStatus} : {})}});
+                        return;
+                    }
+                    if (update.type === "writing-blocks-metadata-patch") {
+                        const patch = update.patch;
+                        if (patch?.type !== "writing_blocks_metadata_patch" || typeof patch.message_id !== "string" || !patch.message_id) return;
+                        const previous = pending.get(patch.message_id);
+                        // Keep patches after their latest full snapshot. Another full snapshot replaces
+                        // this batch; patches must never leap past it or overwrite one another by key.
+                        const base = previous?.type === "message" || previous?.type === "writing" ? previous : {type: "writing", conversation};
+                        emit(patch.message_id, {...base, writingPatches: [...(base.writingPatches || []), patch]});
                         return;
                     }
                     if (update.type !== "message" || !update.message?.id) return;
@@ -465,11 +476,15 @@
             };
             const catalogue = await Request.safeGet("/models", {...options,
                 parameters: {query: {iim: false, include_icons: false, is_gizmo: false, merged: true}}});
-            const model = catalogue.models?.find(row => row.slug === config.model);
-            const eligible = catalogue.versions?.some(version => version.enabled !== false && version.disabled !== true &&
-                version.is_model_range !== true && version.slugs?.includes(config.model));
-            if (!model || (!eligible && catalogue.default_model_slug !== config.model) ||
-                (model.is_work_mode_model === true) !== config.workMode) throw new Error("Model unavailable");
+            const offeredModel = current => {
+                const model = current.models?.find(row => row.slug === config.model);
+                const eligible = current.versions?.some(version => version.enabled !== false && version.disabled !== true &&
+                    version.is_model_range !== true && version.slugs?.includes(config.model));
+                return model && (eligible || current.default_model_slug === config.model) &&
+                    (model.is_work_mode_model === true) === config.workMode ? model : null;
+            };
+            const model = offeredModel(catalogue);
+            if (!model) throw new Error("Model unavailable");
             if (config.effort != null) {
                 if (!model.thinking_efforts?.some(option => option.thinking_effort === config.effort && option.enabled !== false && option.disabled !== true))
                     throw new Error("Effort unavailable");
@@ -490,6 +505,37 @@
             let origin = config.workMode ? "tpp" : undefined;
             let temporary = false;
             let editedMessage = null;
+            const verifyComposerTool = async (knownCatalogue = null) => {
+                if (config.tool == null) return;
+                const fail = () => { throw Object.assign(new Error("Tool unavailable"), {preparationIssue: "tool_unavailable"}); };
+                if (typeof config.tool !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(config.tool) ||
+                    steering || regenerating || config.promptEdit != null || config.questionReply != null) fail();
+                const parameters = {exclude_logo: true, mode: "basic", gizmo_id: config.projectId ?? undefined};
+                const [hints, freshModels] = await Promise.all([
+                    Request.safeGet("/system_hints", {...options, parameters: {query: parameters}}),
+                    knownCatalogue ?? Request.safeGet("/models", {...options,
+                        parameters: {query: {iim: false, include_icons: false, is_gizmo: false, merged: true}}}),
+                ]);
+                assertCurrent();
+                const freshModel = offeredModel(freshModels);
+                if (!freshModel) fail();
+                let currentTemporary = temporary;
+                if (conversation) {
+                    const fresh = await Request.safeGet("/conversation/{conversation_id}", {...options, parameters: {path: {conversation_id: conversation}}});
+                    if ((fresh.conversation_id || fresh.id) !== conversation || (fresh.gizmo_id ?? null) !== (config.projectId ?? null)) fail();
+                    currentTemporary = fresh.is_temporary_chat === true;
+                }
+                const capabilities = {};
+                for (const name of ["chatgpt.image-generation", "chatgpt.cme"]) {
+                    const value = clientScope.get(require("StMt").a, {name})?.isCapable;
+                    if (typeof value !== "boolean") fail();
+                    capabilities[name] = value;
+                }
+                const tools = composerToolOffers({hints: hints.system_hints, model: freshModel, project: config.projectId,
+                    workMode: config.workMode, temporary: currentTemporary, capabilities});
+                if (!tools.some(tool => tool.id === config.tool && tool.available)) fail();
+                assertCurrent();
+            };
             const contextFailure = issue => { throw Object.assign(new Error("New-chat context unavailable"), {preparationIssue: issue}); };
             const verifyNewChatContext = async () => {
             if (config.projectId != null && !conversation) {
@@ -606,9 +652,11 @@
                 }
             }
             parts.push(request.text);
+            await verifyComposerTool(catalogue);
             emit("ready", {type: "ready"});
             await permission;
             assertCurrent();
+            await verifyComposerTool();
             await verifyNewChatContext();
             await verifyBranch();
             await verifyRegeneration();
@@ -620,7 +668,7 @@
             }
             const message = editedMessage ?? {id: request.operationId, author: {role: "user"},
                 content: {content_type: parts.length > 1 ? "multimodal_text" : "text", parts},
-                metadata: {attachments, ...(config.workMode ? {requested_model_slug: config.model} : {})}};
+                metadata: {attachments, ...(config.tool != null ? {system_hints: [config.tool]} : {}), ...(config.workMode ? {requested_model_slug: config.model} : {})}};
             if (steering) {
                 const target = config.steering;
                 // Recheck after the journal grants permission; the first preflight may have become stale.
@@ -647,6 +695,7 @@
             await consume(callbacks => service.startCompletionStream({
                 request: {action: regenerating ? "variant" : "next", model: config.model, thinking_effort: config.effort ?? undefined,
                     parent_message_id: request.parentMessageId, messages: regenerating ? [] : [message],
+                    ...(config.tool != null ? {system_hints: [config.tool]} : {}),
                     ...(regenerating ? {regeneration_source: "try_again", variant_purpose: config.regeneration.variantCount === 1 ? "comparison_implicit" : "none",
                         enable_message_followups: true, system_hints: regenerationHints.length ? regenerationHints : undefined, force_use_search: regenerationSearch} : {}),
                     conversation_id: conversation ?? undefined, conversation_origin: origin,

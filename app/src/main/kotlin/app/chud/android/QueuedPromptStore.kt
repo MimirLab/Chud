@@ -22,6 +22,7 @@ internal data class QueuedDraft(
     val id: String, val text: String, val origin: ComposerAddress,
     val choice: ComposerModelChoice, val workMode: Boolean, val project: String?,
     val files: List<ComposerAttachment>, val snapshot: String = id,
+    val tool: app.chud.core.ComposerToolChoice? = null,
 ) {
     init {
         require(id.isQueueUuid() && snapshot.isQueueUuid() && text.isNotBlank())
@@ -52,7 +53,8 @@ internal interface QueuedRecord {
 internal data class QueuedHeader(override val chain: QueuedChain, override val id: String, override val revision: Int,
     override val position: Long, override val phase: QueuedPhase, override val lease: String?, override val owner: String?,
     override val targetConversation: String?, override val targetParent: String?, override val bound: QueueDependency.Local?,
-    val preview: String, val choice: ComposerModelChoice, val fileCount: Int, val digest: String) : QueuedRecord
+    val preview: String, val choice: ComposerModelChoice, val fileCount: Int, val digest: String,
+    val tool: app.chud.core.ComposerToolChoice? = null) : QueuedRecord
 internal data class QueuedItem(val header: QueuedHeader, val draft: QueuedDraft) : QueuedRecord by header
 internal data class QueueLease(val item: QueuedItem, val nonce: String, val owner: String,
                                val destination: QueuedReplyResolution.Ready)
@@ -121,7 +123,7 @@ internal class QueuedPromptStore(private val context: Context, private val datab
             val digest = payload.queueDigest()
             val end = draft.text.offsetByCodePoints(0, minOf(160, draft.text.codePointCount(0, draft.text.length)))
             val summary = JSONObject().put("preview", draft.text.substring(0, end)).put("choice", draft.choice.json())
-                .put("files", draft.files.size).put("digest", digest)
+                .put("files", draft.files.size).put("digest", digest).put("tool", draft.tool?.json())
             insertOrThrow("queued_prompt", null, ContentValues().apply {
                 put("account", account); put("workspace", workspace); put("id", draft.id); put("chain_id", chain.id)
                 put("position", position); put("payload", cipher.seal(payload, arrayOf(account, workspace, chain.id, draft.id, "1")))
@@ -230,6 +232,7 @@ internal class QueuedPromptStore(private val context: Context, private val datab
         require(value.targetConversation == lease.destination.conversation && value.targetParent == lease.destination.parent)
         require(request.operationId == lease.nonce && request.text == value.draft.text && config.queuedDraftId == value.draft.id)
         require(config.model == value.draft.choice.model && config.workMode == value.draft.workMode && config.projectId == value.draft.project)
+        require(config.tool == value.draft.tool)
         require(config.conversationId == lease.destination.conversation && effortMatches(value.draft.choice.effort, config.effort))
         require(config.files.size == value.draft.files.size && config.files.zip(value.draft.files).all { (remote, expected) ->
             remote.attachmentId == expected.id && remote.name == expected.name && remote.mime == expected.mime &&
@@ -289,7 +292,7 @@ internal class QueuedPromptStore(private val context: Context, private val datab
         val payload = cipher.open(encrypted, arrayOf(account, workspace, header.chain.id, id, header.revision.toString()))
         check(payload.queueDigest() == header.digest)
         val draft = JSONObject(payload).draft()
-        check(draft.id == id && draft.origin.scope == workspace && draft.choice == header.choice && draft.files.size == header.fileCount)
+        check(draft.id == id && draft.origin.scope == workspace && draft.choice == header.choice && draft.files.size == header.fileCount && draft.tool == header.tool)
         QueuedItem(header, draft)
     } }
 
@@ -305,7 +308,7 @@ internal class QueuedPromptStore(private val context: Context, private val datab
         return QueuedHeader(QueuedChain(chain, account, workspace, anchor, optional("pause")?.let(QueuePause::valueOf)), id, revision,
             getLong(getColumnIndexOrThrow("position")), QueuedPhase.valueOf(text("phase")), optional("lease"), optional("lease_owner"),
             optional("target_conversation"), optional("target_parent"), bound, summary.getString("preview"), summary.getJSONObject("choice").choice(),
-            summary.getInt("files"), summary.getString("digest"))
+            summary.getInt("files"), summary.getString("digest"), summary.composerTool())
     }
 
     private fun SQLiteDatabase.setItem(item: QueuedRecord, values: ContentValues) {
@@ -355,6 +358,7 @@ private fun ComposerModelChoice.json() = JSONObject().put("model", model).put("t
 private fun JSONObject.choice() = ComposerModelChoice(getString("model"), getString("title"), optional("effort"), optional("label"))
 
 private fun QueuedDraft.json() = JSONObject().put("id", id).put("snapshot", snapshot).put("text", text)
+    .put("tool", tool?.json())
     .put("origin", JSONObject().put("scope", origin.scope).put("conversation", origin.conversation).put("parent", origin.parent))
     .put("choice", choice.json())
     .put("work", workMode).put("project", project).put("files", JSONArray(files.map { file ->
@@ -374,7 +378,7 @@ private fun JSONObject.draft(): QueuedDraft {
             "local" -> ComposerAttachment.Local(file.getString("id"), file.getString("name"), file.getString("mime"), file.getLong("bytes"), file.getString("sha256"))
             "library" -> ComposerAttachment.Library(file.getString("id"), ProviderLibraryFile(file.getString("node"), file.getString("file"), file.getString("name"), file.getString("mime")))
             else -> error("Unknown queued attachment")
-        } } }, getString("snapshot"))
+        } } }, getString("snapshot"), composerTool())
 }
 
 private fun QueueDependency.json(): JSONObject = when (this) {

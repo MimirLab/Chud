@@ -142,6 +142,13 @@ internal class RegenerationSession(private val context: Context, private val wor
                 }
                 messages = messages.filterNot { it.sourceMessageId == message.sourceMessageId } + message
             }
+            is TurnStreamEvent.Writing -> {
+                require(event.conversation == target.source.reply.conversation)
+                val observedGeneration = generation
+                val before = messages
+                val revised = withContext(Dispatchers.Default) { before.withWritingPatches(event.patches) }
+                if (current(request) && generation == observedGeneration && messages === before) messages = revised
+            }
             is TurnStreamEvent.Activity -> {
                 require(event.conversation == target.source.reply.conversation)
                 if (event.sourceMessageId in target.existingMessages) return

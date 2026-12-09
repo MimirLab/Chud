@@ -5,6 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +15,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.*
@@ -48,15 +52,22 @@ import app.chud.core.InlineMath
 import app.chud.core.DisplayMath
 import app.chud.core.MathInlineParser
 import app.chud.core.MathBlockParserFactory
+import app.chud.core.WritingBlockParserFactory
+import app.chud.core.WritingDirective
+import app.chud.core.WritingDocument
+import app.chud.core.writingBoundaries
 import org.commonmark.ext.gfm.tables.*
 import org.commonmark.node.*
 import org.commonmark.node.Text as MarkdownText
 import org.commonmark.parser.Parser
 import org.commonmark.parser.IncludeSourceSpans
 
-private val markdown = Parser.builder().extensions(listOf(TablesExtension.create()))
+private fun markdownParser(writing: Boolean, boundaries: Map<Int, Int> = emptyMap()) = Parser.builder().extensions(listOf(TablesExtension.create()))
     .customBlockParserFactory(MathBlockParserFactory).customInlineContentParserFactory(MathInlineParser)
+    .apply { if (writing) customBlockParserFactory(WritingBlockParserFactory(boundaries)) }
     .includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES).customInlineContentParserFactory(CitationMarkerParser).build()
+private val markdown = markdownParser(false)
+private val writingMarkdown = markdownParser(true)
 private data class MarkdownContent(
     val openLink: (String) -> Unit,
     val fileLinks: Set<String>,
@@ -68,7 +79,17 @@ private data class MarkdownContent(
     val openCitation: (Int) -> Unit,
     val maths: Map<MathFormula, MathPreview>,
     val openMath: (MathFormula?, String) -> Unit,
+    val documents: List<WritingDocument>,
+    val openDocument: ((WritingDocument) -> Unit)?,
+    val libraryPreview: (@Composable (WritingDocument) -> Unit)?,
+    val outline: MarkdownOutline?,
 )
+
+internal data class MarkdownHeading(val position: Int, val level: Int, val label: String)
+internal class MarkdownOutline {
+    var headings by mutableStateOf<List<MarkdownHeading>>(emptyList())
+    val anchors = mutableMapOf<Int, BringIntoViewRequester>()
+}
 
 @Composable
 internal fun NativeMarkdown(
@@ -76,14 +97,44 @@ internal fun NativeMarkdown(
     images: List<ConversationImage> = emptyList(), imageAnchor: ConversationImage? = images.firstOrNull(), renderImage: @Composable (ConversationImage) -> Unit = {},
     renderInlineImage: @Composable (ConversationImage) -> Unit = renderImage,
     citations: List<CitationAnchor> = emptyList(), openCitation: (Int) -> Unit = {},
+    documents: List<WritingDocument> = emptyList(), openDocument: ((WritingDocument) -> Unit)? = null,
+    libraryPreview: (@Composable (WritingDocument) -> Unit)? = null,
+    outline: MarkdownOutline? = null,
+    writing: Boolean = documents.isNotEmpty(),
 ) {
-    val tree = remember(value) { markdown.parse(value) }
+    val boundaries = remember(documents) { documents.writingBoundaries() }
+    val libraryPreviews = remember(documents, libraryPreview != null) {
+        if (libraryPreview == null) emptySet() else documents.filter { it.libraryFileId != null }.map { it.opening }.toSet()
+    }
+    val tree = remember(value, writing, boundaries) {
+        (if (!writing) markdown else if (boundaries.isEmpty()) writingMarkdown else markdownParser(true, boundaries)).parse(value)
+    }
+    LaunchedEffect(tree, outline) {
+        if (outline != null) {
+            val headings = mutableListOf<MarkdownHeading>()
+            tree.accept(object : AbstractVisitor() {
+                override fun visit(heading: Heading) {
+                    val label = StringBuilder()
+                    heading.accept(object : AbstractVisitor() {
+                        override fun visit(text: MarkdownText) { label.append(text.literal) }
+                        override fun visit(code: Code) { label.append(code.literal) }
+                    })
+                    heading.sourceSpans.firstOrNull()?.let { headings += MarkdownHeading(it.inputIndex, heading.level, label.toString()) }
+                }
+            })
+            outline.headings = headings
+            outline.anchors.keys.retainAll(headings.map { it.position }.toSet())
+        }
+    }
     val worker = rememberMathWorker()
-    val inputs = remember(tree) {
+    val inputs = remember(tree, libraryPreviews) {
         buildList<Pair<MathFormula?, String>> {
             tree.accept(object : AbstractVisitor() {
                 override fun visit(node: CustomNode) { if (node is InlineMath) add(node.formula to node.source) else super.visit(node) }
-                override fun visit(node: CustomBlock) { if (node is DisplayMath) add(node.formula to node.source) else super.visit(node) }
+                override fun visit(node: CustomBlock) {
+                    if (node is WritingDirective && node.opening in libraryPreviews) return
+                    if (node is DisplayMath) add(node.formula to node.source) else super.visit(node)
+                }
             })
         }
     }
@@ -93,12 +144,16 @@ internal fun NativeMarkdown(
     val mathSnapshot = previews.toMap()
     var mathSelection by remember(worker) { mutableStateOf<Pair<MathFormula?, String>?>(null) }
     LaunchedEffect(inputs) { if (mathSelection != null && mathSelection !in inputs) mathSelection = null }
-    val content = remember(tree, openLink, fileLinks, images, imageAnchor, renderImage, renderInlineImage, citations, openCitation, mathSnapshot) {
+    val content = remember(tree, openLink, fileLinks, images, imageAnchor, renderImage, renderInlineImage, citations, openCitation, mathSnapshot, documents, openDocument, libraryPreview, libraryPreviews, outline) {
         val positions = linkedMapOf<Image, MarkdownImage>()
-        val candidates = images.groupBy { it.assetPointer }
+        val eligibleImages = if (libraryPreviews.isEmpty()) images else images.filter { it.file?.writingLibrary == null }
+        val candidates = eligibleImages.groupBy { it.assetPointer }
         val counts = mutableMapOf<String, Int>()
         var anchored = false
         tree.accept(object : AbstractVisitor() {
+            override fun visit(node: CustomBlock) {
+                if (node !is WritingDirective || node.opening !in libraryPreviews) super.visit(node)
+            }
             override fun visit(image: Image) {
                 val matches = candidates[image.destination] ?: return
                 val index = counts[image.destination] ?: 0
@@ -110,8 +165,8 @@ internal fun NativeMarkdown(
                 positions[image] = MarkdownImage(asset, primary)
             }
         })
-        MarkdownContent(openLink, fileLinks, positions, images.map { it.assetPointer }.toSet(), renderImage, renderInlineImage, citations, openCitation,
-            mathSnapshot, { formula, source -> mathSelection = formula to source })
+        MarkdownContent(openLink, fileLinks, positions, eligibleImages.map { it.assetPointer }.toSet(), renderImage, renderInlineImage, citations, openCitation,
+            mathSnapshot, { formula, source -> mathSelection = formula to source }, documents, openDocument, libraryPreview, outline)
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         tree.children().forEach { MarkdownBlock(it, content) }
@@ -134,9 +189,25 @@ internal fun CodePanel(code: String, label: String? = null) {
 @Composable
 private fun MarkdownBlock(node: Node, content: MarkdownContent) {
     when (node) {
+        is WritingDirective -> {
+            val document = content.documents.firstOrNull { it.opening == node.opening }
+            if (node.name == "writing") NativeWritingPanel(document, content.openDocument, content.libraryPreview) {
+                node.children().forEach { MarkdownBlock(it, content) }
+            } else node.children().forEach { MarkdownBlock(it, content) }
+        }
         is DisplayMath -> MathPanel(node.source, node.formula, content.maths[node.formula]) { content.openMath(node.formula, node.source) }
-        is Heading -> MarkdownInline(node, content,
-            if (node.level <= 2) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+        is Heading -> {
+            val position = node.sourceSpans.firstOrNull()?.inputIndex
+            val outline = content.outline
+            val anchor = if (position != null && outline != null) remember(outline, position) { BringIntoViewRequester() } else null
+            if (anchor != null && outline != null && position != null) DisposableEffect(outline, position, anchor) {
+                outline.anchors[position] = anchor
+                onDispose { if (outline.anchors[position] === anchor) outline.anchors.remove(position) }
+            }
+            Box(if (anchor == null) Modifier else Modifier.bringIntoViewRequester(anchor)) {
+                MarkdownInline(node, content, if (node.level <= 2) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+            }
+        }
         is Paragraph -> MarkdownInline(node, content)
         is FencedCodeBlock -> CodePanel(node.literal, node.info.takeIf(String::isNotBlank))
         is IndentedCodeBlock -> CodePanel(node.literal)
@@ -157,6 +228,28 @@ private fun MarkdownBlock(node: Node, content: MarkdownContent) {
         }
         is TableBlock -> MarkdownTable(node, content)
         else -> node.children().forEach { MarkdownBlock(it, content) }
+    }
+}
+
+@Composable
+private fun NativeWritingPanel(document: WritingDocument?, open: ((WritingDocument) -> Unit)?,
+    libraryPreview: (@Composable (WritingDocument) -> Unit)?, body: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().mekPlate(role = MekPlateRole.INSET, cut = 10.dp).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (document?.variant == "email") "Email draft" else "Document", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                document?.title?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+            }
+            if (document?.content != null && open != null) TextButton(onClick = { open(document) }) { Text("Open") }
+        }
+        if (document != null && document.content == null) Text("Saved document unavailable. Refresh this conversation to try again.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (document?.libraryFileId != null && libraryPreview != null) libraryPreview(document) else body()
+        }
     }
 }
 

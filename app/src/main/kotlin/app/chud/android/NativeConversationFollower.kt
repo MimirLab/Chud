@@ -17,6 +17,7 @@ import app.chud.core.provider.ActivityClock
 import app.chud.core.provider.receiveActivityTiming
 import app.chud.core.provider.activityClock
 import app.chud.core.provider.receiveActivityVisibility
+import app.chud.core.provider.withWritingPatches
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -191,6 +192,12 @@ internal class NativeConversationFollower(
                                             throw ProviderReadFailure(412)
                                         val index = messages.indexOfFirst { it.sourceMessageId == event.message.sourceMessageId }
                                         messages = if (index < 0) messages + event.message else messages.toMutableList().also { it[index] = event.message }
+                                    }
+                                    is TurnStreamEvent.Writing -> {
+                                        require(event.conversation == id)
+                                        val before = messages
+                                        val revised = withContext(Dispatchers.Default) { before.withWritingPatches(event.patches) }
+                                        if (current() && messages === before) messages = revised
                                     }
                                     is TurnStreamEvent.Activity -> {
                                         connected = true

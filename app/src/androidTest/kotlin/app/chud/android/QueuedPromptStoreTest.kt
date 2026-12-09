@@ -26,7 +26,7 @@ class QueuedPromptStoreTest {
     private fun request(lease: QueueLease) = TurnRequest(lease.nonce, TurnScope(ConversationKey(account, workspace, conversation), 7), ready.parent,
         lease.item.draft.text, TurnConfiguration(choice.model, choice.effort, true, conversation,
             files = listOf(TurnFile("file", "node", "Synthetic.txt", "text/plain", "c".repeat(64))), composerParent = origin.parent,
-            queuedDraftId = lease.item.id))
+            queuedDraftId = lease.item.id, tool = lease.item.draft.tool))
 
     @After fun cleanup() { context.deleteDatabase(database) }
 
@@ -71,6 +71,26 @@ class QueuedPromptStoreTest {
         assertFalse(store.releasePreparation(lease, null))
         assertThrows(IllegalArgumentException::class.java) { store.enqueue(account, workspace, dependency, first.draft.copy(text = "Different intent")) }
         assertThrows(IllegalStateException::class.java) { QueuedPromptStore(context, database, 2).enqueue(account, workspace, dependency, draft("Over capacity")) }
+    }
+
+    @Test fun queuedToolIsFrozenInThePreviewPayloadAndOnlyMatchingOutboxBinding() {
+        val search = ComposerToolChoice("search", "Web search")
+        val image = ComposerToolChoice("picture_v2", "Create image")
+        val original = draft().copy(tool = search)
+        val queued = store.enqueue(account, workspace, dependency, original)
+        assertEquals(search, store.list(account, workspace).single().tool)
+        assertEquals(original, store.inspect(account, workspace, original.id)?.draft)
+        assertThrows(IllegalArgumentException::class.java) { store.enqueue(account, workspace, dependency, original.copy(tool = image)) }
+        val lease = requireNotNull(store.prepare(account, workspace, queued.id, queued.revision, UUID.randomUUID().toString(), ready))
+        val frozen = request(lease)
+        assertThrows(IllegalArgumentException::class.java) { store.bind(lease, frozen.copy(configuration = frozen.configuration!!.copy(tool = image))) }
+        assertThrows(IllegalArgumentException::class.java) { store.bind(lease, frozen.copy(configuration = frozen.configuration!!.copy(tool = null))) }
+        store.bind(lease, frozen)
+        SqliteTurnJournal(context, database).use { journal ->
+            assertEquals(search, journal.claim(frozen.scope, frozen.operationId)?.configuration?.tool)
+            assertNull(journal.claim(frozen.scope, frozen.operationId))
+        }
+        assertEquals(search, store.list(account, workspace).single().tool)
     }
 
     @Test fun bindingAndTheOnlyDispatchClaimRetainScopePauseAndUnknownAcceptance() {

@@ -80,6 +80,8 @@ The composer shows the draft’s model and any reported thinking effort. Tap it 
 
 Tap the composer microphone to record. **Transcribe** sends the clip to ChatGPT and adds the editable transcript to the current draft. **Cancel dictation** discards the recording or a pending result. Each clip can run for up to four minutes.
 
+The composer menu also lists supported tools advertised by your account, such as **Web search** or **Create image**. Select one to keep it with this draft; model, effort, files and queued follow-ups retain their independent choices. Clear the selected tool to return to automatic selection. An unavailable selection stays visible for correction and cannot silently send as automatic. Chud displays the last scoped catalogue while refreshing and rechecks eligibility before Send. Dedicated workflows for every advertised tool are still being developed.
+
 The **attachment** menu opens Android’s photo and document pickers, the camera, a sketch pad, and the signed-in ChatGPT Library. On Home it can also open Projects. Device attachments are encrypted locally. Tap a staged attachment and choose **Upload to Library** to save a copy to ChatGPT. Send also prepares selected device files through that pipeline. The current transfer handles files up to 20 MiB. If the result is uncertain, **Check Library** looks for the same file without uploading again. **Retry transfer** can reuse a retained target and original file ID; an unknown allocation cannot silently create another file. **Add from library** saves a reference to an existing file with the draft. One native text-file upload and Chat reply have live verification; broader formats and interrupted live transfers remain open.
 
 Sent files remain in the transcript as native attachment cards. Names, types and available sizes come from the saved message. Download checks the exact source and saves original bytes through Android's document picker. Distinct files with the same name keep their own identities. Pending messages show a disabled confirmation state, and unsupported references remain visibly unavailable. An existing native-uploaded text file has passed an original-byte download round trip; shared/expired files and broader format previews still need qualification.
@@ -91,6 +93,18 @@ Reader/audio entries marked **For this visit** keep positions and queued audio l
 **Settings → Voice** lists the voices available to your ChatGPT account. Play a provider sample, then select a voice for future Read Aloud captures. Previously saved audio replays in the voice used for its original capture.
 
 See [Chud architecture](../ARCHITECTURE.md) for the product decisions and provider connection. The [security review](../verification/security.md) records protective boundaries, applied references, checks and remaining work. It is an evolving engineering record, not a completed independent audit.
+
+## Writing documents
+
+When a reply contains a writing panel, choose **Open** for its native full-screen reader. Contents jumps between headings; Copy and Download document use the displayed document. Download opens Android's save picker for a Markdown file. Current Library-backed panels refresh from their actual Library version rather than showing the original reply's obsolete preview. Copy reply obtains complete current Library text even when the inline preview is shortened.
+
+On an eligible owned document, **Edit document** opens an independent editor with formatting, Undo/Redo and rich Preview. **Save** updates the document in ChatGPT. Refreshes and Save acknowledgments preserve later typing. If another version changes underneath an edit, **Review current** lets you choose explicitly before replacing the draft. Leaving with unsaved edits asks whether to keep editing or discard them. The ordinary chat composer remains separate.
+
+For Library-backed documents, **Version history** shows saved versions one page at a time. Open a version to read, copy or download it. **Restore this version** confirms the selected version and loaded current version. Unsaved edits remain in the current editor; a changed backend version produces a conflict instead of an automatic retry. **Refresh current** updates that base while you keep the historical version open.
+
+If Save or Restore is interrupted, use **Check Save** or **Check Restore**. These checks read the current state without resending the change. An unchanged version cannot confirm a Restore merely because its text already matches. A read and explicit review are required before another action when the result remains uncertain.
+
+Shared snapshots and Page-managed documents remain read-only here. Raw email first-save headers, legacy Canvas, current Library-version embedded images/file links and Library-document audio need further integration. Message-backed Save has one authenticated synthetic round trip; Library Save/Restore and additional device/account policies still need live qualification. The [document notes](../verification/writing-blocks-work.md), [history](../verification/writing-history-work.md) and [Restore](../verification/writing-restore-work.md) distinguish these conditions.
 
 The [donor comparison](../verification/donor-comparison.md) maps the packet's SDK and Tincan source contracts to existing components and missing native integrations, with pinned revisions and explicit evidence levels.
 

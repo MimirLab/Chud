@@ -788,18 +788,14 @@ private fun parseMessage(id: String, parent: String?, message: JsonObject?): Con
         else -> CompletionDisposition.UNKNOWN
     }
     val replies = if (author == "user") questionAnswers(blocks.mapNotNull(ConversationBlock::displayText).joinToString("\n")).orEmpty() else emptyList()
-    val files = mutableListOf<app.chud.core.ConversationFile>()
-    val rendered = if (!hidden && author == "assistant") blocks.map { block ->
-        if (block.kind != "text" || block.displayText == null) block else {
-            val media = app.chud.core.markdownMedia(block.displayText)
-            files += media.files
-            block.copy(markdownImages = media.images)
-        }
-    } else blocks
     val references = if (!hidden && author == "assistant") metadata?.messageReferences().orEmpty() else emptyList()
-    return ConversationMessage(id, messageId, parent, rendered.withCitations(references, readable != null), messageId, author, hidden, generation, terminal,
+    val writing = if (!hidden && author == "assistant") metadata?.writingBlockCatalogue() ?: WritingBlockCatalogue.Empty else WritingBlockCatalogue.Empty
+    val writingSource = if (!hidden && author == "assistant") blocks.withCitations(references, readable != null) else null
+    val presentation = writingSource?.presentWriting(writing)
+    val rendered = presentation?.blocks ?: blocks
+    return ConversationMessage(id, messageId, parent, rendered, messageId, author, hidden, generation, terminal,
         message?.asyncQuestionRequest(), replies, metadata?.remoteTurnIdentity(), channel, message?.string("status"),
-        files.distinctBy { it.href },
+        presentation?.files.orEmpty(),
         if (!hidden && author in setOf("user", "assistant")) metadata?.messageAttachments().orEmpty() else emptyList(), references,
         if (!hidden && author == "user" && replies.isEmpty()) message?.editablePrompt() else null,
         optimistic, completion, if (!hidden && author == "assistant" && !optimistic &&
@@ -816,7 +812,8 @@ private fun parseMessage(id: String, parent: String?, message: JsonObject?): Con
             JsonObject().apply { for (key in listOf("author", "content", "channel", "recipient")) add(key, message.get(key) ?: com.google.gson.JsonNull.INSTANCE) }
                 .toString().takeIf { it.length <= 1_000_000 }
         } else null,
-        metadata?.get("model_dil_v2")?.let { it.isJsonNull } != false)
+        metadata?.get("model_dil_v2")?.let { it.isJsonNull } != false && writing.availability != WritingBlockAvailability.UNAVAILABLE,
+        writing, writingSource)
 }
 
 private fun JsonObject.regenerationPromptSource(): String? {

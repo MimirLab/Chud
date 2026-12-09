@@ -26,6 +26,7 @@ data class TurnConfiguration(
     val disabledPluginIds: List<String>? = null,
     val branchTarget: BranchTarget? = null,
     val regeneration: RegenerationTarget? = null,
+    val tool: ComposerToolChoice? = null,
 )
 
 data class TurnRequest(
@@ -55,6 +56,9 @@ data class TurnRequest(
             require(configuration.workMode && configuration.conversationId == null && configuration.steering == null &&
                 configuration.promptEdit == null && configuration.questionReply == null && configuration.queuedDraftId == null)
             require(ids.size <= 4096 && ids.distinct() == ids && ids.all { it.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,255}")) })
+        }
+        configuration?.tool?.let {
+            require(configuration.steering == null && configuration.promptEdit == null && configuration.questionReply == null && configuration.regeneration == null)
         }
         configuration?.queuedDraftId?.let { queued ->
             require(queued.isNotBlank() && queued.length <= 256 && queued.all { it.code in 33..126 })

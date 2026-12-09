@@ -21,6 +21,7 @@ import app.chud.core.provider.ProviderProject
 import app.chud.core.provider.ProviderThread
 import app.chud.core.provider.ProviderTitleUpdate
 import app.chud.core.provider.ProviderUsage
+import app.chud.core.provider.writingSaveTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -43,6 +44,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     val projectDirectory = ProjectDirectory(source, scope, projectCache,
         allowsConversation = { account, id -> !conversationDeleted(account, id) }, invalidated = ::invalidateAccount)
     val plugins = PluginCatalog(source, scope, ::invalidateAccount)
+    val composerTools = ComposerToolDirectory(source, scope)
     val dot = DotSession(source, scope, ::invalidateAccount)
     val subagents = SubagentSession(source, scope, ::invalidateAccount)
     var branchDraft by mutableStateOf<NativeBranchDraft?>(null)
@@ -118,6 +120,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
         branchDraft = null
         workspaceGeneration++
         plugins.bind(null, workspaceGeneration)
+        composerTools.bind(null, workspaceGeneration)
         selected = null
         thread = null
         clearProjects()
@@ -410,6 +413,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
                 projectDirectory.bind(result.scope, workspaceGeneration)
                 projectDirectory.refreshProjects()
                 plugins.bind(result.scope, workspaceGeneration)
+                composerTools.bind(result.scope, workspaceGeneration)
             }
             conversations = (retained + result.items).distinctBy(ProviderConversation::id).filterNot { conversationDeleted(result.scope, it.id) }
             nextOffset = result.nextOffset
@@ -480,6 +484,57 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
         source.libraryFiles(scope, cursor).also {
             if (scope != accountScope || generation != workspaceGeneration) throw ProviderReadFailure(409)
         }
+
+    suspend fun writingLibrary(scope: String, generation: Long, target: app.chud.core.provider.WritingLibraryTarget,
+        known: app.chud.core.provider.WritingLibraryVersion?) = inWorkspaceScope(scope, generation) { source.writingLibrary(scope, target, known) }
+
+    suspend fun writingLibraryPreview(scope: String, generation: Long, target: app.chud.core.provider.WritingLibraryTarget,
+        known: app.chud.core.provider.WritingLibraryVersion?) = inWorkspaceScope(scope, generation) { source.writingLibraryPreview(scope, target, known) }
+
+    suspend fun writingLibraryHistory(scope: String, generation: Long, target: app.chud.core.provider.WritingLibraryTarget, cursor: String?) =
+        inWorkspaceScope(scope, generation) { source.writingLibraryHistory(scope, target, cursor) }
+
+    suspend fun writingLibraryHistorical(scope: String, generation: Long, target: app.chud.core.provider.WritingLibraryTarget, cursor: String?, version: app.chud.core.provider.WritingLibraryVersion) =
+        inWorkspaceScope(scope, generation) { source.writingLibraryHistorical(scope, target, cursor, version) }
+
+    internal fun composerToolsTarget(entry: ComposerControlsState): app.chud.core.provider.ComposerToolsTarget? {
+        if (!entry.loaded || entry.address.scope != accountScope) return null
+        val model = modelCatalogue.activeModel(entry.choice) ?: return null
+        val chat = thread?.takeIf { it.id == entry.address.conversation }
+        return app.chud.core.provider.ComposerToolsTarget(model.id,
+            if (entry.address.conversation == null) entry.context.project?.id else chat?.projectId,
+            model.workMode, entry.address.conversation != null && chat?.privacy?.temporary != false)
+    }
+    internal fun composerToolReady(entry: ComposerControlsState): Boolean = entry.tool == null ||
+        composerTools.snapshot?.takeIf { it.target == composerToolsTarget(entry) }?.tools?.any { it.id == entry.tool?.id && it.available } == true
+
+    internal suspend fun writingSaveTarget(scope: String, generation: Long, target: app.chud.core.provider.WritingSaveTarget,
+        base: app.chud.core.provider.WritingSaveBase): app.chud.core.provider.WritingSaveTarget {
+        val thread = turnThread(scope, generation, target.conversation)
+        val message = thread.visibleMessages(target.head).singleOrNull { it.id == target.node && it.sourceMessageId == target.message } ?: throw ProviderReadFailure(409)
+        val document = message.blocks.flatMap { it.documents }.singleOrNull { it.key == target.key } ?: throw ProviderReadFailure(409)
+        val fresh = message.writingSaveTarget(target.conversation, target.head, document) ?: throw ProviderReadFailure(409)
+        if (!target.sameDocument(fresh) || target.library == null && app.chud.core.provider.writingBodyDigest(requireNotNull(document.content)) != base.digest) throw ProviderReadFailure(409)
+        return fresh
+    }
+    internal suspend fun saveWriting(intent: WritingSaveIntent, content: String, grant: suspend () -> Boolean): WritingSaveResult {
+        require(intent.restoreVersion == null)
+        if (intent.scope != accountScope || intent.generation != workspaceGeneration) throw ProviderReadFailure(409)
+        // A returned write receipt belongs to the original intent even if the selected account changed meanwhile.
+        // Its caller commits it before deciding whether the current UI can display that result.
+        return source.saveWriting(intent, content) {
+            intent.scope == accountScope && intent.generation == workspaceGeneration && !conversationDeleted(intent.scope, intent.target.conversation) && grant()
+        }
+    }
+    internal suspend fun restoreWriting(intent: WritingSaveIntent, cursor: String?, grant: suspend () -> Boolean): WritingSaveResult {
+        require(intent.restoreVersion != null)
+        if (intent.scope != accountScope || intent.generation != workspaceGeneration) throw ProviderReadFailure(409)
+        return source.restoreWriting(intent, cursor) {
+            intent.scope == accountScope && intent.generation == workspaceGeneration && !conversationDeleted(intent.scope, intent.target.conversation) && grant()
+        }
+    }
+    internal suspend fun writingSaveObservation(scope: String, generation: Long, target: app.chud.core.provider.WritingSaveTarget) =
+        inWorkspaceScope(scope, generation) { source.writingSaveObservation(scope, target) }
 
     internal fun canCreateProject(scope: String, generation: Long) = scope == accountScope && generation == workspaceGeneration &&
         selected == null && !projectsOpen && settingsPage == null && !connectionOpen
@@ -916,6 +971,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
         workspaceGeneration++
         accountInvalidated = true
         plugins.bind(null, workspaceGeneration)
+        composerTools.bind(null, workspaceGeneration)
         selected = null
         thread = null
         clearProjects()

@@ -188,6 +188,11 @@ internal fun ConversationMessage.readAloudRevision(): String {
     for (block in blocks) {
         hash.update(block.originalPayload.toByteArray())
         hash.update(0)
+        // Message text can remain unchanged while its saved document is edited.
+        if (block.documents.isNotEmpty()) {
+            hash.update(block.sourceDigest.orEmpty().toByteArray())
+            hash.update(0)
+        }
     }
     return hash.digest().toHexString()
 }

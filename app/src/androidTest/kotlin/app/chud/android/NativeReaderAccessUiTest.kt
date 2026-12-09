@@ -59,6 +59,14 @@ class NativeReaderAccessUiTest {
         compose.waitUntil(7_000) { compose.onAllNodes(hasTestTag("reply_composer") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("reply_composer").performTextInput("Keep this independent draft")
         compose.onNodeWithText("Reply visible only with current access").assertIsDisplayed()
+        repeat(2) {
+            compose.onNodeWithContentDescription("Copy reply").performClick()
+            compose.onNodeWithContentDescription("Copy reply").assertIsEnabled()
+        }
+        compose.runOnIdle {
+            val clipboard = compose.activity.getSystemService(android.content.ClipboardManager::class.java)
+            org.junit.Assert.assertEquals("Reply visible only with current access", clipboard.primaryClip!!.getItemAt(0).text.toString())
+        }
         compose.runOnIdle { denied = true; workspace.reloadThread() }
         compose.waitUntil(7_000) { compose.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Reply visible only with current access").assertDoesNotExist()

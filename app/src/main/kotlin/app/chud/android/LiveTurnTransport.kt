@@ -16,6 +16,9 @@ import app.chud.core.ConversationMessage
 import app.chud.core.TurnRequest
 import app.chud.core.provider.ProviderResponse
 import app.chud.core.provider.streamMessage
+import app.chud.core.provider.WritingBlockPatch
+import app.chud.core.provider.writingBlockPatch
+import app.chud.core.provider.withWritingPatches
 import app.chud.core.provider.ProviderActivity
 import app.chud.core.provider.messageActivities
 import app.chud.core.provider.ActivityTiming
@@ -42,6 +45,7 @@ internal sealed interface TurnStreamEvent {
     data class Changed(val conversation: String) : TurnStreamEvent
     data class Input(val conversation: String) : TurnStreamEvent
     data class Message(val conversation: String, val message: ConversationMessage) : TurnStreamEvent
+    data class Writing(val conversation: String, val patches: List<WritingBlockPatch>) : TurnStreamEvent
     data class Activity(val conversation: String, val updates: List<ProviderActivity>, val sourceMessageId: String? = null,
                         val timing: ActivityTiming? = null, val hidesActivity: Boolean? = null) : TurnStreamEvent
     data object StopFailed : TurnStreamEvent
@@ -64,6 +68,7 @@ internal class LiveTurnTransport(private val context: Context) {
                 .put("workMode", configuration.workMode).put("conversationId", configuration.conversationId)
                 .put("projectId", configuration.projectId).put("questionReply", configuration.questionReply?.let { JSONObject(it.toJson()) })
                 .put("disabledPluginIds", configuration.disabledPluginIds?.let(::JSONArray))
+                .put("tool", configuration.tool?.id)
                 .put("branchTarget", configuration.branchTarget?.json())
                 .put("regeneration", configuration.regeneration?.json())
                 .put("promptEdit", configuration.promptEdit?.let { JSONObject(it.toJson()) })
@@ -114,7 +119,7 @@ internal class LiveTurnTransport(private val context: Context) {
                 withTimeout(45_000) { loaded.await() }
                 val nonce = UUID.randomUUID().toString()
                 packet.put("nonce", nonce)
-                val script = context.assets.open("turn-source.js").bufferedReader().use { it.readText() }
+                val script = context.providerScript("turn-source.js")
                 val initialized = suspendCancellableCoroutine { continuation ->
                     browser.evaluateJavascript("($script)($packet)") { if (continuation.isActive) continuation.resume(it == "true") }
                 }
@@ -162,12 +167,17 @@ internal class LiveTurnTransport(private val context: Context) {
                             val (message, activity) = withContext(Dispatchers.Default) {
                                 val response = ProviderResponse.parse(JSONObject().put("scope", account)
                                     .put("payload", JSONObject().put("message", event.getJSONObject("message"))).toString())
-                                val message = response.streamMessage()
+                                val message = listOf(response.streamMessage()).withWritingPatches(writingPatches(event, account)).single()
                                 message to TurnStreamEvent.Activity(id, response.messageActivities(), message.sourceMessageId,
                                     response.messageActivityTiming(), response.messageHidesActivity())
                             }
                             observe(activity)
                             observe(TurnStreamEvent.Message(id, message))
+                        }
+                        "writing" -> {
+                            val id = event.getString("conversation").also { require(CONVERSATION.matches(it)) }
+                            val patches = withContext(Dispatchers.Default) { writingPatches(event, account) }
+                            if (patches.isNotEmpty()) observe(TurnStreamEvent.Writing(id, patches))
                         }
                         "activity" -> {
                             val id = event.getString("conversation").also { require(CONVERSATION.matches(it)) }
@@ -197,6 +207,15 @@ internal class LiveTurnTransport(private val context: Context) {
         }
 
     fun stop() { ui.post { port?.postMessage(WebMessage("S")) } }
+
+    private fun writingPatches(event: JSONObject, account: String): List<WritingBlockPatch> {
+        val patches = event.optJSONArray("writingPatches") ?: return emptyList()
+        return (0 until patches.length()).mapNotNull { index ->
+            patches.optJSONObject(index)?.let { patch ->
+                ProviderResponse.parse(JSONObject().put("scope", account).put("payload", JSONObject().put("patch", patch)).toString()).writingBlockPatch()
+            }
+        }
+    }
 
     fun close() {
         port?.let { runCatching { it.postMessage(WebMessage("X")) }; it.close() }

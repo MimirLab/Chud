@@ -24,6 +24,7 @@ import app.chud.core.ChatGptLink
 import app.chud.core.sameTask
 import app.chud.core.provider.ProviderThread
 import app.chud.core.provider.streamMessage
+import app.chud.core.provider.withWritingPatches
 import app.chud.core.provider.ActivityEntry
 import app.chud.core.provider.receiveActivities
 import app.chud.core.provider.ActivityRow
@@ -242,7 +243,7 @@ internal class NativeTurnSession(
         val text = field.text.toString().let { if (promptEdit == null) it else it.trim() }
         if (queued != null && (steeringOnly || promptEdit != null || questionReply != null || replyParent != null ||
                 queued.item.chain.account != account || queued.item.chain.workspace != account || queued.item.draft.origin != entry.address ||
-                queued.item.draft.text != text || queued.item.draft.choice != entry.choice ||
+                queued.item.draft.text != text || queued.item.draft.choice != entry.choice || queued.item.draft.tool != entry.tool ||
                 queued.item.draft.files != entry.files.map { it.queueFingerprint() })) {
             error = "The queued draft changed. Review the queue before sending."
             return
@@ -250,6 +251,7 @@ internal class NativeTurnSession(
         this.account = account
         this.generation = generation
         val choice = entry.choice
+        val tool = if (steeringOnly || promptEdit != null || questionReply != null) null else entry.tool
         val branch = workspace.branchDraft?.takeIf { it.id == entry.address.conversation }
         if (branch != null && (workspace.selected?.id != branch.id || steeringOnly || promptEdit != null || questionReply != null || queued != null)) return
         val projectAtSend = if (queued != null) queued.item.draft.project else if (entry.address.conversation == null) entry.context.project?.id else
@@ -346,7 +348,7 @@ internal class NativeTurnSession(
                     queued?.destination?.parent ?: steering?.anchor ?: promptEdit?.submissionParent ?: replyParent ?: entry.address.parent ?: UUID.randomUUID().toString(), text,
                     TurnConfiguration(model.id, effort?.id, model.workMode, conversation, projectAtSend, uploaded, questionReply, promptEdit, steering,
                         if (queued != null || steeringOnly || replyParent != null && replyParent != entry.address.parent) entry.address.parent else null,
-                        queued?.item?.id, if (model.workMode) pluginPreference else null, branch?.target),
+                        queued?.item?.id, if (model.workMode) pluginPreference else null, branch?.target, tool = tool),
                 )
                 if (queued != null) storage { queued.store.bind(it, requireNotNull(lease), request) }
                 else storage { it.activate(request.scope); it.stage(request) }
@@ -537,6 +539,13 @@ internal class NativeTurnSession(
                     val index = messages.indexOfFirst { it.id == event.message.id }
                     messages = if (index < 0) messages + event.message else messages.toMutableList().apply { set(index, event.message) }
                 }
+            }
+            is TurnStreamEvent.Writing -> {
+                requireConversation(request, event.conversation)
+                val observedGeneration = generation
+                val before = messages
+                val revised = withContext(Dispatchers.Default) { before.withWritingPatches(event.patches) }
+                if (current(request.scope.conversation.workspace, observedGeneration) && messages === before) messages = revised
             }
             is TurnStreamEvent.Activity -> {
                 requireConversation(request, event.conversation)

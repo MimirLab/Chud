@@ -171,6 +171,31 @@ class NativeReaderAccessTest {
         } finally { release.complete(Unit); watching.cancelAndJoin() }
     }
 
+    @Test fun writingPatchesUpdateTheObservedFollowerReplyWithoutInventingAnotherMessage() = run {
+        val captured = CompletableDeferred<Unit>(); val release = CompletableDeferred<Unit>()
+        val feed = object : Feed() {
+            override val followsConversations = true
+            override suspend fun streamStatus(id: String, scope: String) = ProviderStreamStatus.STREAMING
+            override suspend fun follow(target: ConversationFollowTarget, observe: suspend (TurnStreamEvent) -> Unit): TurnStreamEnd {
+                observe(TurnStreamEvent.Connected)
+                observe(TurnStreamEvent.Message(id, graph(account).visibleMessages().last()))
+                fun patch(message: String) = requireNotNull(ProviderResponse.parse("""{"scope":"$account","payload":{"patch":{"type":"writing_blocks_metadata_patch","message_id":"$message","writing_blocks":{"doc":{"index":0,"content":"Updated followed document"}}}}}""").writingBlockPatch())
+                observe(TurnStreamEvent.Writing(id, listOf(patch("answer"), patch("unobserved-message"))))
+                captured.complete(Unit); release.await()
+                return TurnStreamEnd(false, "closed")
+            }
+        }
+        val workspace = ready(feed, this)
+        val follower = NativeConversationFollower(workspace, 10, 20)
+        val watching = launch { follower.watch(feed.account, workspace.workspaceGeneration, id) }
+        try {
+            withTimeout(5_000) { captured.await() }
+            assertEquals("Updated followed document", follower.messages.single().blocks.flatMap { it.documents }.single().content)
+            assertEquals("answer", follower.messages.single().sourceMessageId)
+            assertTrue(follower.connected)
+        } finally { release.complete(Unit); watching.cancelAndJoin() }
+    }
+
     @Test fun aDeniedStatusEndpointDoesNotHideAStillReadableGraph() = run {
         val feed = object : Feed() {
             override val followsConversations = true

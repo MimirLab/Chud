@@ -101,6 +101,27 @@ class RegenerationSessionTest {
         assertEquals(0,feed.writes);assertEquals(TurnState.READY,session.pending?.state);assertEquals(reply,workspace.thread?.selectedHead)
         session.cancelReady();until{!session.busy};assertNull(session.pending)
     }
+    @Test fun writingPatchesUpdateTheRetryPreviewWithoutAddingResponseReceipts()=run{name->
+        val captured=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>()
+        val feed=object:Feed(){override suspend fun regenerate(request:TurnRequest,observe:suspend(TurnStreamEvent)->Unit):TurnStreamEnd{
+            val result=super.regenerate(request,observe)
+            fun patch(message:String)=requireNotNull(ProviderResponse.parse("""{"scope":"$account","payload":{"patch":{"type":"writing_blocks_metadata_patch","message_id":"$message","writing_blocks":{"doc":{"index":0,"content":"Updated retry document"}}}}}""").writingBlockPatch())
+            observe(TurnStreamEvent.Writing(id,listOf(patch(final),patch("unobserved-message"))))
+            captured.complete(Unit);release.await();return result
+        }}
+        val(_,session,target)=open(feed,name)
+        try{
+            session.retry(target,null);withTimeout(5_000){captured.await()}
+            assertEquals("Updated retry document",session.messages.flatMap{it.blocks}.flatMap{it.documents}.single().content)
+            assertFalse(session.messages.any{it.sourceMessageId=="unobserved-message"})
+            val request=requireNotNull(feed.request)
+            SqliteTurnJournal(context,name).use{disk->
+                assertEquals(listOf(analysis,final),disk.observedRegenerationMessages(request))
+                assertEquals(analysis,(disk.read(request.scope,request.operationId).receipt as? TurnReceipt.Accepted)?.remoteTurnId)
+            }
+            release.complete(Unit);until{!session.busy};assertNotNull(session.completed);assertEquals(1,feed.writes)
+        }finally{release.complete(Unit)}
+    }
     @Test fun knownStreamIdentitySurvivesRestartAndReconcilesWithoutAnotherVariant()=run{name->
         val feed=object:Feed(){override suspend fun regenerate(request:TurnRequest,observe:suspend(TurnStreamEvent)->Unit):TurnStreamEnd{
             super.regenerate(request,observe);throw ProviderReadFailure(0)

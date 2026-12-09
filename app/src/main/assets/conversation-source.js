@@ -501,6 +501,7 @@
         const kind = target?.content?.content_type || target?.content?.type;
         if (!target || (target.id || node) !== message || !["user", "assistant"].includes(role) ||
             target.recipient && target.recipient !== "all" || metadata.is_visually_hidden_from_conversation ||
+            metadata.is_thinking_preamble_message || metadata.codex_optimistic_steering_user || metadata.codex_optimistic_steering_assistant ||
             metadata.is_visually_hidden_reasoning_group || metadata.summary_type === "raw_cot" ||
             ["thoughts", "reasoning_recap", "hidden_reasoning"].includes(kind) ||
             role === "assistant" && (typeof target.channel === "string" && target.channel !== "final" || typeof metadata.reasoning_status === "string" ||
@@ -570,7 +571,335 @@
         } finally { stream.end.abort(); }
     };
 
-    // Native CommonMark qualifies the link; a fresh exact text digest binds that decision to this read.
+    const writingHash = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))),
+        byte => byte.toString(16).padStart(2, "0")).join("");
+    const composerToolOffers = input => { /*CHUD_COMPOSER_TOOLS*/ throw {code: 415}; };
+    const composerTools = async (session, signal) => {
+        const target = request.target;
+        if (!request.scope || !target || typeof target.model !== "string" || !target.model || target.model.length > 256 ||
+            target.project != null && !projectId.test(target.project) || typeof target.workMode !== "boolean" || typeof target.temporary !== "boolean") throw {code: -1};
+        const client = await providerRuntime(session);
+        const query = new URLSearchParams({exclude_logo: "true", mode: "basic"});
+        if (target.project != null) query.set("gizmo_id", target.project);
+        const [catalogue, models] = await Promise.all([
+            json("/backend-api/system_hints?" + query, session.headers, signal),
+            json("/backend-api/models?iim=false&include_icons=false&is_gizmo=false&merged=true", session.headers, signal),
+        ]);
+        client.assertCurrent();
+        const selected = Array.isArray(models.models) ? models.models.find(model => model?.slug === target.model) : null;
+        if (!selected || (selected.is_work_mode_model === true) !== target.workMode) throw {code: 409};
+        const capabilities = {};
+        for (const name of ["chatgpt.image-generation", "chatgpt.cme"]) {
+            const value = client.scope.get(client.runtime("StMt").a, {name})?.isCapable;
+            if (typeof value !== "boolean") throw {code: 415};
+            capabilities[name] = value;
+        }
+        const tools = composerToolOffers({...target, hints: catalogue.system_hints, model: selected, capabilities});
+        client.assertCurrent();
+        return {target, tools};
+    };
+    const writingSource = async (text, metadata) => {
+        const hash = writingHash;
+        const object = value => value != null && typeof value === "object" && !Array.isArray(value);
+        const raw = metadata?.writing_blocks;
+        const original = await hash(text);
+        if (raw == null) return {digest: original, bodies: []};
+        if (!object(raw)) throw {code: 409};
+        const keys = Object.keys(raw).sort();
+        if (!keys.length) return {digest: original, bodies: []};
+        let source = "chud-writing-source-v1\n" + original + "\n";
+        const bodies = [];
+        for (const key of keys) {
+            const record = raw[key];
+            if (!object(record) || typeof record.content !== "string") throw {code: 409};
+            const ordinal = typeof record.index === "number" ? record.index : typeof record.index === "string" && /^\d+$/.test(record.index) ? Number(record.index) : NaN;
+            if (!Number.isSafeInteger(ordinal)) throw {code: 409};
+            for (const field of ["id", "variant", "title", "subject", "recipient", "cc", "bcc", "library_file_id"])
+                if (record[field] != null && typeof record[field] !== "string") throw {code: 409};
+            if (record.metadata != null && !object(record.metadata)) throw {code: 409};
+            source += await hash(key) + ":" + ordinal + ":" + (record.id == null ? "-" : await hash(record.id)) + ":" + await hash(record.content) + "\n";
+            bodies.push(record.content);
+        }
+        return {digest: await hash(source), bodies};
+    };
+
+    const readableSourceParts = target => {
+        const content = target.content, kind = content?.content_type || content?.type;
+        const widget = content?.content_type === "text" && target.metadata?.model_dil_v2 &&
+            typeof target.metadata.model_dil_v2 === "object" && !Array.isArray(target.metadata.model_dil_v2)
+            ? target.metadata.model_dil_v2 : null;
+        const readable = widget?.fallbackMarkdown;
+        const parts = widget ? typeof readable === "string" && readable.trim()
+            ? [readable.replace(/<escape>([\s\S]*?)<\/escape>/g, "$1")] : [] : typeof content === "string" ? [content] :
+            ["text", "multimodal_text"].includes(kind) ? (Array.isArray(content.parts) ? content.parts :
+                typeof content.text === "string" ? [content.text] : []) : [];
+        const texts = parts.map(part => typeof part === "string" ? part : typeof part?.text === "string" ? part.text : null).filter(text => text !== null);
+        if (!texts.length && target.metadata?.writing_blocks != null) texts.push("");
+        return texts;
+    };
+
+    const writingLibrary = async (session, signal) => {
+        const {id, head, node, message, key, library, sourceDigest, known} = request;
+        if (!request.scope || request.shared === true || request.post != null || !uuid.test(id) ||
+            ![head, node, message, library].every(fileNodeId) || typeof key !== "string" || key.length > 8192 ||
+            !/^[a-f0-9]{64}$/.test(sourceDigest) || known != null &&
+                (!fileNodeId(known.file) || !Number.isSafeInteger(known.number) || known.number < 0)) throw {code: -1};
+        const {target} = await selectedFileSource(session, signal);
+        if ((target.author?.role ?? target.role) !== "assistant") throw {code: 409};
+        const records = target.metadata?.writing_blocks;
+        if (!records || !Object.hasOwn(records, key) || records[key]?.library_file_id !== library) throw {code: 409};
+        let qualified = false;
+        for (const text of readableSourceParts(target)) {
+            if ((await writingSource(text, target.metadata)).digest === sourceDigest) qualified = true;
+        }
+        if (!qualified) throw {code: 409};
+        if (request.kind === "writingLibraryHistory") return {library, source_digest: sourceDigest,
+            ...await readLibraryHistory(session, library, request.cursor ?? null, signal)};
+        if (request.kind === "writingLibraryHistorical") return {library, source_digest: sourceDigest,
+            ...await readHistoricalLibrary(session, {id, library, version: request.version, cursor: request.cursor ?? null}, signal)};
+        return readCurrentLibrary(session, {id, library, sourceDigest, known, preview: request.kind === "writingLibraryPreview"}, signal);
+    };
+
+    const writingSaveSource = async (session, signal, exact = true) => {
+        const {id, head, node, message, key, index, recordId, library, sourceDigest} = request;
+        if (!request.scope || request.shared === true || request.post != null || !uuid.test(id) ||
+            ![head, node, message].every(fileNodeId) || typeof key !== "string" || !key || key.length > 8192 ||
+            !Number.isSafeInteger(index) || recordId != null && typeof recordId !== "string" ||
+            typeof request.recordPresent !== "boolean" ||
+            library != null && !fileNodeId(library) || !/^[a-f0-9]{64}$/.test(sourceDigest)) throw {code: -1};
+        const {target} = await selectedFileSource(session, signal);
+        if ((target.author?.role ?? target.role) !== "assistant" || target.status === "in_progress") throw {code: 409};
+        const raw = target.metadata?.writing_blocks;
+        // Validate the whole catalogue even for recovery. Unknown extensions never leave this context.
+        let qualified = false;
+        for (const text of readableSourceParts(target)) {
+            if ((await writingSource(text, target.metadata)).digest === sourceDigest) qualified = true;
+        }
+        if (exact && !qualified) throw {code: 409};
+        const record = raw != null && Object.hasOwn(raw, key) ? raw[key] : null;
+        if (exact && (record != null) !== request.recordPresent) throw {code: 409};
+        if (record && (Number(record.index) !== index || (exact ? (record.id ?? null) !== recordId : (record.id ?? key) !== (recordId ?? key))) ||
+            (record?.library_file_id ?? null) !== library || typeof record?.page_id === "string" && record.page_id.length) throw {code: 409};
+        if (library != null && record == null) throw {code: 409};
+        return {target, record};
+    };
+
+    // Recovery is read-only and stays tied to the same document/branch, even after its content changes.
+    const writingSaveObservation = async (session, signal) => {
+        const {record} = await writingSaveSource(session, signal, false);
+        if (request.library != null) {
+            const value = await readCurrentLibrary(session, {id: request.id, library: request.library, sourceDigest: request.sourceDigest}, signal);
+            return {digest: await writingHash(value.content), version: {file: value.file, number: value.version}};
+        }
+        return {digest: record == null ? null : await writingHash(record.content), version: null};
+    };
+
+    const matchingWritingIntent = session => uuid.test(request.operation) && request.intent?.operation === request.operation &&
+        request.intent.scope === session.scope &&
+        ["id", "head", "node", "message", "key", "index", "recordId", "recordPresent", "library", "sourceDigest", "title", "variant"]
+            .every(name => request.intent.target?.[name] === request[name]);
+
+    const saveWriting = async (port, session) => {
+        const {intent, content} = request;
+        if (!matchingWritingIntent(session) || intent.restoreVersion != null ||
+            typeof content !== "string" || new TextEncoder().encode(content).length > 16 * 1024 * 1024 ||
+            !/^[a-f0-9]{64}$/.test(intent.base?.digest) || await writingHash(content) !== intent.submittedDigest) throw {code: -1};
+        const source = async current => {
+            const value = await writingSaveSource(current);
+            if (request.library != null) {
+                const loaded = await readCurrentLibrary(current, {id: request.id, library: request.library, sourceDigest: request.sourceDigest});
+                if (loaded.file !== intent.base.version?.file || loaded.version !== intent.base.version?.number ||
+                    await writingHash(loaded.content) !== intent.base.digest) throw {code: 409};
+            } else if (intent.base.version != null || value.record != null && await writingHash(value.record.content) !== intent.base.digest) throw {code: 409};
+            // With no saved record the native CommonMark admission and exact original-source proof bind the initial body.
+            return value;
+        };
+        await source(session);
+        await actionPermission(port, session);
+        let dispatched = false;
+        try {
+            const current = await authenticate();
+            if (current.scope !== session.scope || current.choice !== session.choice) throw {code: 409};
+            const {record} = await source(current);
+            const library = request.library != null;
+            const path = library ? "/backend-api/files/library/files/" + encodeURIComponent(request.library) : "/backend-api/conversation/message/writing-blocks";
+            const body = library ? {inline_content: content} : {
+                conversation_id: request.id, message_id: request.message, id: request.key, index: String(request.index), updated_at: new Date().toISOString(),
+                writing_block: {content, id: record?.id ?? request.key, index: String(request.index),
+                    metadata: record ? record.metadata : {}, title: record ? record.title : request.title ?? null, variant: record?.variant ?? request.variant ?? "unknown"},
+            };
+            if (cookie("_account") !== current.choice) throw {code: 409};
+            dispatched = true;
+            const response = await accountFetch(path, {method: library ? "PATCH" : "POST", headers: {...current.headers, "Content-Type": "application/json"},
+                body: JSON.stringify(body), signal: AbortSignal.timeout(25000)});
+            if (!response.ok) {
+                await response.body?.cancel();
+                return {acknowledged: false, refused: [400,401,403,404,409,410,412,413,422,429].includes(response.status), dispatched, code: response.status};
+            }
+            // A successful response is a receipt even if the body is absent/malformed or another device edits next.
+            let receipt = null;
+            if (library) try {
+                const result = await response.json();
+                if (fileNodeId(result?.file_id) && Number.isSafeInteger(result.current_version_number) && result.current_version_number >= 0)
+                    receipt = {file: result.file_id, number: result.current_version_number};
+            } catch (_) {} else await response.body?.cancel();
+            return {acknowledged: true, refused: false, dispatched, receipt};
+        } catch (failure) { return {acknowledged: false, refused: !dispatched, dispatched, code: Number.isInteger(failure?.code) ? failure.code : 0}; }
+    };
+
+    const restoreWriting = async (port, session) => {
+        const {intent} = request;
+        const selected = intent?.restoreVersion, base = intent?.base;
+        if (!matchingWritingIntent(session) || request.library == null || request.recordPresent !== true || request.content != null ||
+            !fileNodeId(selected?.file) || !Number.isSafeInteger(selected.number) || selected.number < 0 ||
+            !fileNodeId(base?.version?.file) || !Number.isSafeInteger(base.version.number) || base.version.number < 0 ||
+            selected.number === base.version.number || !/^[a-f0-9]{64}$/.test(base.digest) || !/^[a-f0-9]{64}$/.test(intent.submittedDigest)) throw {code: -1};
+        const source = async (current, content) => {
+            await writingSaveSource(current);
+            const loaded = await readLibraryCurrentVersion(current, request.library);
+            if (loaded.file !== base.version.file || loaded.number !== base.version.number) throw {code: 409};
+            if (content) {
+                const historical = await readHistoricalLibrary(current, {id: request.id, library: request.library, version: selected, cursor: request.cursor ?? null});
+                if (await writingHash(historical.content) !== intent.submittedDigest) throw {code: 409};
+            } else if (!historyContainsVersion(await readLibraryHistory(current, request.library, request.cursor ?? null), selected)) throw {code: 409};
+        };
+        await source(session, false);
+        await actionPermission(port, session);
+        let dispatched = false;
+        try {
+            const current = await authenticate();
+            if (current.scope !== session.scope || current.choice !== session.choice) throw {code: 409};
+            await source(current, true);
+            if (cookie("_account") !== current.choice) throw {code: 409};
+            dispatched = true;
+            const response = await accountFetch("/backend-api/files/library/files/" + encodeURIComponent(request.library) +
+                "/versions/" + encodeURIComponent(String(selected.number)) + "/restore", {method: "POST",
+                headers: {...current.headers, "Content-Type": "application/json"},
+                body: JSON.stringify({expected_current_version: base.version.number}), signal: AbortSignal.timeout(25000)});
+            if (!response.ok) {
+                await response.body?.cancel();
+                return {acknowledged: false, refused: [400,401,403,404,409,410,412,413,422,429].includes(response.status), dispatched, code: response.status};
+            }
+            // The version number is a partial receipt, never an invented current content-file identity.
+            let restoredNumber = null;
+            try {
+                const result = await response.json();
+                if (Number.isSafeInteger(result?.current_version_number) && result.current_version_number >= 0) restoredNumber = result.current_version_number;
+            } catch (_) {}
+            return {acknowledged: true, refused: false, dispatched, receipt: null, restoredNumber};
+        } catch (failure) { return {acknowledged: false, refused: !dispatched, dispatched, code: Number.isInteger(failure?.code) ? failure.code : 0}; }
+    };
+
+    const historyContainsVersion = (page, selected) => page.items.some(row => row.file === selected.file && row.version === selected.number);
+
+    const readHistoricalLibrary = async (session, {id, library, version: selected, cursor}, signal) => {
+        if (!fileNodeId(selected?.file) || !Number.isSafeInteger(selected.number) || selected.number < 0) throw {code: -1};
+        if (!historyContainsVersion(await readLibraryHistory(session, library, cursor, signal), selected)) throw {code: 409};
+        const {content} = await readLibraryFile(session, {id, library, file: selected.file}, signal);
+        if (!historyContainsVersion(await readLibraryHistory(session, library, cursor, signal), selected)) throw {code: 409};
+        return {historical: true, file: selected.file, version: selected.number, content};
+    };
+
+    const readLibraryHistory = async (session, library, cursor, signal) => {
+        const current = () => { signal?.throwIfAborted(); if (cookie("_account") !== session.choice) throw {code: 409}; };
+        if (cursor != null && (typeof cursor !== "string" || !cursor || cursor.length > 4096)) throw {code: -1};
+        current();
+        const query = new URLSearchParams({limit: "20"});
+        if (cursor != null) query.set("cursor", cursor);
+        const page = await json("/backend-api/files/library/files/" + encodeURIComponent(library) + "/versions?" + query, session.headers, signal);
+        current();
+        if (!Array.isArray(page.items) || page.items.length > 20) throw {code: -2};
+        const items = page.items.map(row => {
+            if (!fileNodeId(row?.file_id) || !Number.isSafeInteger(row.version_number) || row.version_number < 0 ||
+                row.is_current != null && typeof row.is_current !== "boolean") throw {code: -2};
+            return {file: row.file_id, version: row.version_number, current: row.is_current === true};
+        });
+        const next = page.cursor ?? null;
+        if (next != null && (typeof next !== "string" || !next || next.length > 4096 || next === cursor || !items.length) ||
+            new Set(items.map(row => row.version)).size !== items.length ||
+            items.filter(row => row.current).length > 1) throw {code: -2};
+        return {items, cursor: next};
+    };
+
+    // Current and historical text share the exact same bounded resolver and credential boundaries.
+    const readLibraryFile = async (session, {id, library, file, preview = false}, signal) => {
+        const current = () => { signal?.throwIfAborted(); if (cookie("_account") !== session.choice) throw {code: 409}; };
+        const route = "/backend-api/files/download/" + encodeURIComponent(file) + "?" +
+            new URLSearchParams({check_context_scopes_for_conversation_id: id, download_intent: "false"});
+        let asset;
+        for (let prepare = 0; prepare < 5; prepare++) {
+            current(); asset = await json(route, session.headers, signal);
+            if (asset.status !== "retry") break;
+            if (prepare === 4) throw {code: 425};
+            await new Promise(resolve => setTimeout(resolve, 400 * 2 ** prepare));
+        }
+        if (asset.status === "error" || typeof asset.download_url !== "string") throw {code: asset.error_code === "file_not_found" ? 404 : 410};
+        const url = new URL(asset.download_url, origin);
+        const match = /^\/(?:api\/library|(?:backend-api\/)?files\/library)\/files\/([^/]+)\/(content|download|content_redirect|download_redirect)$/.exec(url.pathname);
+        const libraryPath = match && [library, file].includes(decodeURIComponent(match[1]));
+        const local = url.origin === origin && (libraryPath || ["/backend-api/estuary/content", "/backend-api/estuary/public_content/enc",
+            "/backend-api/files/library/content_download"].includes(url.pathname));
+        const external = url.protocol === "https:" && (url.hostname === "files.oaiusercontent.com" ||
+            /^[a-z0-9]+\.blob\.core\.windows\.net$/.test(url.hostname) || /^sdmnt[a-z0-9-]+\.oaiusercontent\.com$/.test(url.hostname));
+        if ((!local && !external) || url.username || url.password || url.port || url.hash || asset.download_url.includes("\\")) throw {code: -2};
+        if (local && libraryPath && url.pathname.startsWith("/files/")) url.pathname = "/backend-api" + url.pathname;
+        current();
+        const response = await (local ? accountFetch : storageFetch)(url, {headers: local ? {...session.headers, Accept: "*/*"} : {}, signal});
+        if (!response.ok) throw {code: response.status};
+        const maximum = preview ? 64 * 1024 : 16 * 1024 * 1024;
+        // Fetch decodes content codings before exposing the body; its wire length is not a decoded length.
+        const length = response.headers.get("Content-Encoding") ? null : response.headers.get("Content-Length");
+        if (length != null && !/^\d+$/.test(length)) throw {code: -2};
+        if (!preview && length != null && Number(length) > maximum) throw {code: 413};
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder("utf-8", {fatal: true}), chunks = [];
+        let bytes = 0, truncated = false;
+        if (reader) try {
+            while (true) {
+                current(); const {done, value} = await reader.read();
+                if (done) break;
+                const count = Math.min(value.length, maximum - bytes);
+                if (!preview && count !== value.length) throw {code: 413};
+                bytes += count;
+                chunks.push(decoder.decode(value.subarray(0, count), {stream: true}));
+                if (count !== value.length) { truncated = true; break; }
+            }
+            // A bounded preview may end inside a UTF-8 scalar. Keep its valid prefix;
+            // only a real EOF must flush/validate the complete decoder state.
+            if (!truncated) chunks.push(decoder.decode());
+        } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+        if (length != null && (truncated ? Number(length) <= bytes : Number(length) !== bytes)) throw {code: -2};
+        const content = chunks.join("");
+        if (JSON.stringify(content).length > 32 * 1024 * 1024 - 2048) throw {code: 413};
+        return {content, truncated};
+    };
+
+    const readLibraryCurrentVersion = async (session, library, signal) => {
+        const current = () => { signal?.throwIfAborted(); if (cookie("_account") !== session.choice) throw {code: 409}; };
+        current();
+        const page = await json("/backend-api/files/library/files/" + encodeURIComponent(library) + "/versions?limit=1", session.headers, signal);
+        current();
+        const rows = Array.isArray(page.items) ? page.items.filter(row => row?.is_current === true) : [];
+        if (rows.length !== 1 || !fileNodeId(rows[0].file_id) || !Number.isSafeInteger(rows[0].version_number) || rows[0].version_number < 0) throw {code: -2};
+        return {file: rows[0].file_id, number: rows[0].version_number};
+    };
+
+    // Called only after the feature-specific message/Library binding has been qualified.
+    const readCurrentLibrary = async (session, {id, library, sourceDigest, known, preview = false}, signal) => {
+        const version = () => readLibraryCurrentVersion(session, library, signal);
+        const same = (a, b) => a?.file === b?.file && a?.number === b?.number;
+        const packet = value => ({library, source_digest: sourceDigest, file: value.file, version: value.number, ...(preview ? {preview: true} : {})});
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const before = await version();
+            if (known != null && same(before, known)) return {...packet(before), unchanged: true};
+            const {content, truncated} = await readLibraryFile(session, {id, library, file: before.file, preview}, signal);
+            const after = await version();
+            if (same(before, after)) return {...packet(after), content, ...(preview ? {truncated} : {})};
+        }
+        throw {code: 409};
+    };
+
+    // Native CommonMark qualifies the link; fresh original text + saved overrides bind that decision.
     const generatedFile = async (port, session) => {
         const { id, head, node, message, shared, href, path, sourceDigest, maximum } = request;
         const nodeId = value => typeof value === "string" && /^[A-Za-z0-9_-]{1,192}$/.test(value);
@@ -584,26 +913,16 @@
             const preflight = async () => {
                 const { target, messages } = await selectedFileSource(session, end.signal);
                 if ((target.author?.role ?? target.role) !== "assistant") throw { code: 409 };
-                const content = target.content;
-                const kind = content?.content_type || content?.type;
-                const widget = content?.content_type === "text" && target.metadata?.model_dil_v2 &&
-                    typeof target.metadata.model_dil_v2 === "object" && !Array.isArray(target.metadata.model_dil_v2)
-                    ? target.metadata.model_dil_v2 : null;
-                const readable = widget?.fallbackMarkdown;
-                const parts = widget ? typeof readable === "string" && readable.trim()
-                    ? [readable.replace(/<escape>([\s\S]*?)<\/escape>/g, "$1")] : [] : typeof content === "string" ? [content] :
-                    ["text", "multimodal_text"].includes(kind) ? (Array.isArray(content.parts) ? content.parts :
-                        typeof content.text === "string" ? [content.text] : []) : [];
+                const candidates = readableSourceParts(target);
                 let qualified = false;
-                for (const part of parts) {
+                for (const part of candidates) {
                     const text = typeof part === "string" ? part : typeof part?.text === "string" ? part.text : null;
                     if (text === null) continue;
-                    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-                    const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+                    const source = await writingSource(text, target.metadata);
                     const destinations = [href, href.replace(/[()]/g, value => "\\" + value)];
                     // Native AST validation is authoritative, including reference-style Markdown links.
-                    const mentionsLink = destinations.some(link => text.includes(link));
-                    if (hex === sourceDigest && mentionsLink) qualified = true;
+                    const mentionsLink = destinations.some(link => [text, ...source.bodies].some(body => body.includes(link)));
+                    if (source.digest === sourceDigest && mentionsLink) qualified = true;
                 }
                 if (!qualified) throw { code: 409 };
                 // Only this originating turn, through the source message, can supply path-to-file receipts.
@@ -1487,12 +1806,17 @@
         if (event.data !== request.nonce || event.ports.length !== 1) return;
         window.removeEventListener("message", receive);
         const port = event.ports[0];
-        const readController = ["search", "instructions", "memorySettings", "savedMemories", "dot", "subagentTurns", "dotDelivery"].includes(request.kind)
+        const readController = ["search", "instructions", "memorySettings", "savedMemories", "dot", "subagentTurns", "dotDelivery", "writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical", "writingSaveObservation", "composerTools"].includes(request.kind)
             ? new AbortController() : null;
         if (readController) port.onmessage = message => { if (message.data === "X") readController.abort(); };
         try {
             const signal = readController?.signal;
             const session = await authenticate(signal);
+            if (request.kind === "composerTools") { sendPacket(port, session.scope, await composerTools(session, signal)); return; }
+            if (["writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical"].includes(request.kind)) { sendPacket(port, session.scope, await writingLibrary(session, signal)); return; }
+            if (request.kind === "writingSaveObservation") { sendPacket(port, session.scope, await writingSaveObservation(session, signal)); return; }
+            if (request.kind === "saveWriting") { sendPacket(port, session.scope, await saveWriting(port, session)); return; }
+            if (request.kind === "restoreWriting") { sendPacket(port, session.scope, await restoreWriting(port, session)); return; }
             if (request.kind === "subagentTurns") {
                 const source = request.source;
                 const identifier = value => typeof value === "string" && /^[A-Za-z0-9_-]{1,192}$/.test(value);
@@ -1841,6 +2165,7 @@
             const code = Number.isInteger(error?.code) ? error.code : 0;
             port.postMessage(error?.uploadProblem ? "U" + JSON.stringify(error.uploadProblem) : "E" + code);
         } finally {
+            if (["writingLibrary", "writingLibraryPreview", "writingLibraryHistory", "writingLibraryHistorical", "writingSaveObservation", "composerTools"].includes(request.kind)) readController?.abort();
             port.close();
         }
     };
