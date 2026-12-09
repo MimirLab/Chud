@@ -39,10 +39,13 @@ class WritingSaveTest {
         val target = message.writingSaveTarget(conversation, "head", doc)!!
         assertNull(target.recordId); assertTrue(target.sameDocument(target.copy(recordId = target.key)))
     }
-    @Test fun rawEmailHeadersCannotBeDiscardedByABodyOnlyFirstSave() {
+    @Test fun rawEmailFirstSaveRequiresACompleteNativeHeaderProjection() {
         val message = ProviderResponse.parse("""{"scope":"${"a".repeat(64)}","payload":{"message":{"id":"message","author":{"role":"assistant"},
             "content":{"content_type":"text","parts":[":::writing{id=\"email\" variant=\"email\" subject=\"Synthetic subject\"}\nEmail draft\n:::"]}}}}""").streamMessage()
         val document = message.blocks.single().documents.single()
-        assertEquals("email", document.variant); assertNull(message.writingSaveTarget(conversation, "head", document))
+        assertEquals("email", document.variant); assertEquals("Synthetic subject", document.emailHeaders?.subject)
+        assertFalse(message.writingSaveTarget(conversation, "head", document)!!.recordPresent)
+        assertNull(message.writingSaveTarget(conversation, "head", document.copy(firstSaveReady = false)))
+        assertNull(message.writingSaveTarget(conversation, "head", document.copy(emailHeaders = null)))
     }
 }

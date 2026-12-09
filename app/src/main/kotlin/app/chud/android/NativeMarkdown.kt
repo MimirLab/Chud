@@ -240,10 +240,12 @@ private fun NativeWritingPanel(document: WritingDocument?, open: ((WritingDocume
             Column(Modifier.weight(1f)) {
                 Text(if (document?.variant == "email") "Email draft" else "Document", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                document?.title?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                document?.title?.takeIf { it.isNotBlank() && it != document.emailHeaders?.subject }
+                    ?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             }
             if (document?.content != null && open != null) TextButton(onClick = { open(document) }) { Text("Open") }
         }
+        document?.emailHeaders?.let { WritingEmailHeaderRows(it, Modifier.fillMaxWidth(), compact = true) }
         if (document != null && document.content == null) Text("Saved document unavailable. Refresh this conversation to try again.",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         else Column(Modifier.fillMaxWidth().heightIn(max = 280.dp).verticalScroll(rememberScrollState()),

@@ -42,6 +42,48 @@ class NativeWritingDocumentTest {
         return ProviderResponse.parse(JSONObject().put("scope", "a".repeat(64)).put("payload", JSONObject().put("message", source)).toString()).streamMessage()
     }
 
+    @Test fun emailCardShowsTheCurrentSummaryAndItsNativeReaderShowsAllHeaders() {
+        val record = JSONObject().put("id", "mail").put("index", 0).put("variant", "email").put("title", "Workshop update")
+            .put("content", "Hello,\n\nThe next workshop build is ready for testing.\n\nThanks,\nA fictional sender")
+            .put("metadata", JSONObject().put("subject", "Workshop update").put("recipient", "reader@example.test")
+                .put("cc", "copy@example.test").put("bcc", "quiet@example.test"))
+        val source = JSONObject().put("id", "synthetic-email-message").put("author", JSONObject().put("role", "assistant"))
+            .put("channel", "final").put("status", "finished_successfully").put("end_turn", true)
+            .put("content", JSONObject().put("content_type", "text").put("parts", JSONArray().put(
+                ":::writing{id=\"mail\" variant=\"email\" subject=\"Obsolete subject\" recipient=\"old@example.test\"}\nOld body\n:::")))
+            .put("metadata", JSONObject().put("writing_blocks", JSONObject().put("mail", record)))
+        val message = ProviderResponse.parse(JSONObject().put("scope", "a".repeat(64))
+            .put("payload", JSONObject().put("message", source)).toString()).streamMessage()
+        val block = message.blocks.single()
+        compose.setContent { ChudTheme {
+            var selected by remember { mutableStateOf(false) }
+            Surface(Modifier.fillMaxSize()) { Column(Modifier.padding(16.dp)) {
+                MessageContent(message, {}, null, {}, {}, { _, _ -> selected = true })
+            } }
+            if (selected) NativeWritingDocument(block, block.documents.single(), {}, { selected = false })
+        } }
+        compose.onNodeWithText("Email draft").assertIsDisplayed()
+        compose.onAllNodesWithText("Workshop update").assertCountEquals(1)
+        compose.onNodeWithText("reader@example.test").assertIsDisplayed()
+        compose.onNodeWithText("copy@example.test").assertDoesNotExist()
+        compose.onNodeWithText("quiet@example.test").assertDoesNotExist()
+        compose.onNodeWithText("Obsolete subject").assertDoesNotExist()
+        compose.onNodeWithText("Open").performClick()
+        compose.onNodeWithText("copy@example.test").assertIsDisplayed()
+        compose.onNodeWithText("quiet@example.test").assertIsDisplayed()
+        compose.onNodeWithText("Hide email headers").performClick()
+        compose.onNodeWithTag("writing_email_headers").assertDoesNotExist()
+        compose.onNodeWithText("Show email headers").performClick()
+        compose.onNode(hasText("The next workshop build is ready for testing.") and
+            hasAnyAncestor(hasTestTag("writing_document"))).assertIsDisplayed()
+        if (InstrumentationRegistry.getArguments().getString("fixture-preview") == "true") {
+            File(compose.activity.cacheDir, "chud-fixture-writing-email.png").outputStream().use {
+                compose.onNodeWithTag("writing_document").captureToImage().asAndroidBitmap()
+                    .compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+    }
+
     @Test fun savedWritingOpensInNativeChromeWithContentsAndNoOldDraftOrRawMarkers() {
         var message by mutableStateOf(reply(body))
         compose.setContent { ChudTheme() {

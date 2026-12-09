@@ -99,9 +99,16 @@ private fun projectWritingBlock(block: ConversationBlock, original: String, edit
         val index = ordinalBase + local
         val record = directive.record(catalogue, index)
         val content = if (catalogue.availability == WritingBlockAvailability.UNAVAILABLE) null else record?.content ?: directive.body(text)
+        val variant = record?.variant ?: directive.attributes["variant"]
+        val email = if (variant != "email" || catalogue.availability == WritingBlockAvailability.UNAVAILABLE) null else {
+            fun field(name: String, value: String?) = if (record != null && name in record.presentFields) value else directive.attributes[name]
+            if (record == null) directive.emailHeaders() else WritingEmailHeaders(field("subject", record.subject), field("recipient", record.recipient),
+                field("cc", record.cc), field("bcc", record.bcc))
+        }
         WritingDocument(record?.key ?: directive.attributes["id"], index, record?.title ?: record?.subject ?: directive.attributes["title"],
-            record?.variant ?: directive.attributes["variant"], content, directive.opening, directive.bodyStart(text), directive.bodyEnd(text),
-            directive.closing != null, record?.libraryFileId, directive.opening in boundaries, record?.pageLinked == true)
+            variant, content, directive.opening, directive.bodyStart(text), directive.bodyEnd(text),
+            directive.closing != null, record?.libraryFileId, directive.opening in boundaries, record?.pageLinked == true, email,
+            variant != "email" || !directive.malformedAttributes && "metadata" !in directive.attributes)
     }
     return block.copy(displayText = text, citations = anchors, documents = documents,
         sourceDigest = if (catalogue.availability == WritingBlockAvailability.UNAVAILABLE) null else writingSourceDigest(original, catalogue))

@@ -147,20 +147,27 @@ private fun markdownDirectives(text: String, boundaries: Map<Int, Int>): List<Wr
 }
 
 /** Copy readable Markdown, without leaking the document container's protocol attributes. */
-fun writingMarkdownForCopy(text: String, boundaries: Map<Int, Int> = emptyMap()): String =
-    applyMarkdownReplacements(text, writingMarkupCuts(text, boundaries))
+fun writingMarkdownForCopy(text: String, boundaries: Map<Int, Int> = emptyMap(), documents: List<WritingDocument> = emptyList()): String =
+    applyMarkdownReplacements(text, writingMarkupCuts(text, boundaries, documents))
 
 internal data class MarkdownReplacement(val start: Int, val end: Int, val replacement: String = "")
 internal fun applyMarkdownReplacements(text: String, cuts: List<MarkdownReplacement>): String = StringBuilder(text).apply {
     cuts.sortedByDescending { it.start }.forEach { replace(it.start, it.end, it.replacement) }
 }.toString()
 
-internal fun writingMarkupCuts(text: String, boundaries: Map<Int, Int>): List<MarkdownReplacement> =
+internal fun writingMarkupCuts(text: String, boundaries: Map<Int, Int>, documents: List<WritingDocument> = emptyList()): List<MarkdownReplacement> =
     markdownDirectives(text, boundaries).flatMap { directive ->
         buildList {
             val first = directive.bodyLines.firstOrNull()
-            add(if (first == null) MarkdownReplacement(directive.headerStart, directive.bodyStart(text))
-                else MarkdownReplacement(directive.parentOffset, first.start, " ".repeat(directive.parentPadding + first.padding)))
+            val document = documents.firstOrNull { it.opening == directive.opening }
+            val email = if (document == null) directive.emailHeaders() else document.emailHeaders
+            val headers = email?.text()?.takeIf { it.isNotEmpty() }?.let {
+                it.lineSequence().joinToString("\n" + directive.parentPrefix) +
+                    if (first == null) "\n" else "\n" + directive.parentPrefix + "\n" + directive.parentPrefix
+            }.orEmpty()
+            add(if (first == null) MarkdownReplacement(if (headers.isEmpty()) directive.headerStart else directive.parentOffset,
+                directive.bodyStart(text), headers)
+                else MarkdownReplacement(directive.parentOffset, first.start, headers + " ".repeat(directive.parentPadding + first.padding)))
             val closing = directive.closing
             val end = directive.closingEnd
             if (closing != null && end != null) {
@@ -185,7 +192,19 @@ data class WritingDocument(
     val libraryFileId: String?,
     val bounded: Boolean = false,
     val pageLinked: Boolean = false,
+    val emailHeaders: WritingEmailHeaders? = null,
+    val firstSaveReady: Boolean = true,
 )
+
+/** Only consumed draft headers; contacts, sender accounts and provider actions are not archived here. */
+data class WritingEmailHeaders(val subject: String?, val recipient: String?, val cc: String?, val bcc: String?) {
+    fun text(): String = listOf("To" to recipient, "Cc" to cc, "Bcc" to bcc, "Subject" to subject)
+        .filter { !it.second.isNullOrEmpty() }.joinToString("\n") { "${it.first}: ${it.second}" }
+    fun withBody(body: String): String = text().let { if (it.isEmpty()) body else it + "\n\n" + body }
+}
+
+internal fun WritingDirective.emailHeaders(): WritingEmailHeaders? = if (malformedAttributes || attributes["variant"] != "email") null
+    else WritingEmailHeaders(attributes["subject"], attributes["recipient"], attributes["cc"], attributes["bcc"])
 
 fun List<WritingDocument>.writingBoundaries(): Map<Int, Int> = filter { it.bounded && it.closed }.associate { it.opening to it.bodyEnd }
 

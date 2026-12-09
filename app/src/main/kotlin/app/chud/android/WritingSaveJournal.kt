@@ -14,6 +14,7 @@ internal data class WritingSaveIntent(
     val scope: String, val generation: Long, val operation: String, val target: WritingSaveTarget,
     val base: WritingSaveBase, val submittedDigest: String,
     val restoreVersion: WritingLibraryVersion? = null,
+    val emailHeadersDigest: String? = null,
 ) {
     init {
         require(scope.matches(Regex("[a-f0-9]{64}")) && generation >= 0)
@@ -30,10 +31,13 @@ internal data class WritingSaveIntent(
             require(target.library != null && target.recordPresent && it.number != base.version?.number)
             require(it.file.matches(Regex("[A-Za-z0-9_-]{1,192}")) && it.number in 0..9007199254740991L)
         }
+        emailHeadersDigest?.let {
+            require(it.matches(Regex("[a-f0-9]{64}")) && restoreVersion == null && target.library == null && !target.recordPresent && target.variant == "email")
+        }
     }
     fun json() = JSONObject().put("scope", scope).put("generation", generation).put("operation", operation)
         .put("target", target.json()).put("base", JSONObject().put("digest", base.digest).put("version", base.version?.json()))
-        .put("submittedDigest", submittedDigest).put("restoreVersion", restoreVersion?.json())
+        .put("submittedDigest", submittedDigest).put("restoreVersion", restoreVersion?.json()).put("emailHeadersDigest", emailHeadersDigest)
 }
 
 internal fun WritingSaveTarget.json() = JSONObject().put("id", conversation).put("head", head).put("node", node).put("message", message)
@@ -41,6 +45,8 @@ internal fun WritingSaveTarget.json() = JSONObject().put("id", conversation).put
     .put("sourceDigest", sourceDigest).put("title", title ?: JSONObject.NULL).put("variant", variant ?: JSONObject.NULL)
     .put("recordPresent", recordPresent)
 internal fun WritingLibraryVersion.json() = JSONObject().put("file", file).put("number", number)
+internal fun app.chud.core.WritingEmailHeaders.json() = JSONObject().put("subject", subject ?: JSONObject.NULL)
+    .put("recipient", recipient ?: JSONObject.NULL).put("cc", cc ?: JSONObject.NULL).put("bcc", bcc ?: JSONObject.NULL)
 
 internal enum class WritingSavePhase { READY, UNKNOWN, SAVED }
 internal data class PendingWritingSave(val intent: WritingSaveIntent, val phase: WritingSavePhase, val receipt: WritingLibraryVersion? = null,
@@ -52,7 +58,7 @@ internal data class PendingWritingSave(val intent: WritingSaveIntent, val phase:
 }
 internal data class WritingSaveResult(val acknowledged: Boolean, val refused: Boolean, val dispatched: Boolean, val code: Int,
     val receipt: WritingLibraryVersion?, val restoredNumber: Long? = null)
-internal data class WritingSaveObservation(val digest: String?, val version: WritingLibraryVersion?)
+internal data class WritingSaveObservation(val digest: String?, val version: WritingLibraryVersion?, val emailHeadersDigest: String? = null)
 
 /** One encrypted unfinished intent per workspace. Hashes and bindings, never document bodies or completed history. */
 internal class WritingSaveJournal(context: Context, directory: String = "writing-saves") {
@@ -100,7 +106,8 @@ internal class WritingSaveJournal(context: Context, directory: String = "writing
                 target.getString("key"), target.getLong("index"), target.nullable("recordId"), target.nullable("library"),
                 target.getString("sourceDigest"), target.nullable("title"), target.nullable("variant"), target.getBoolean("recordPresent")),
             WritingSaveBase(base.getString("digest"), base.optJSONObject("version")?.version()), item.getString("submittedDigest"),
-            if (!item.has("restoreVersion") || item.isNull("restoreVersion")) null else item.getJSONObject("restoreVersion").version())
+            if (!item.has("restoreVersion") || item.isNull("restoreVersion")) null else item.getJSONObject("restoreVersion").version(),
+            if (!item.has("emailHeadersDigest") || item.isNull("emailHeadersDigest")) null else item.getString("emailHeadersDigest"))
         require(intent.scope == scope)
         val restoredNumber = if (!data.has("restoredNumber") || data.isNull("restoredNumber")) null else {
             val raw = data.get("restoredNumber"); require(raw is Number)

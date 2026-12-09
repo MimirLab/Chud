@@ -66,10 +66,26 @@ internal fun JsonObject.writingBlockCatalogue(): WritingBlockCatalogue {
         }
         val metadata = source.get("metadata")?.takeUnless { it.isJsonNull }
         if (metadata != null && !metadata.isJsonObject) return WritingBlockCatalogue.Unavailable
+        val present = (writingTextFields + "page_id").filterTo(mutableSetOf(), source::has)
+        val headers = listOf("subject", "recipient", "cc", "bcc")
+        for (field in headers) if (metadata?.asJsonObject?.has(field) == true) {
+            val raw = metadata.asJsonObject.get(field)
+            if (!raw.isJsonNull && (!raw.isJsonPrimitive || !raw.asJsonPrimitive.isString)) return WritingBlockCatalogue.Unavailable
+            fields[field] = raw.takeUnless { it.isJsonNull }?.asString
+            present += field
+        }
+        metadata?.asJsonObject?.get("contacts")?.takeIf { it.isJsonObject }?.asJsonObject?.let { contacts ->
+            for (field in listOf("recipient", "cc", "bcc")) {
+                fields[field] = contacts.get(field)?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { entry ->
+                    entry.takeIf { it.isJsonObject }?.asJsonObject?.get("email")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+                }?.joinToString(", ").orEmpty()
+                present += field
+            }
+        }
         result[key] = WritingBlockRecord(key, fields["id"], index, content, fields["title"], fields["variant"], fields["subject"],
             fields["recipient"], fields["cc"], fields["bcc"], fields["library_file_id"],
             source.get("page_id")?.let { it.isJsonPrimitive && it.asJsonPrimitive.isString && it.asString.isNotEmpty() } == true,
-            (writingTextFields + "page_id").filterTo(mutableSetOf(), source::has))
+            present)
     }
     return if (result.isEmpty()) WritingBlockCatalogue.Empty else WritingBlockCatalogue(WritingBlockAvailability.AVAILABLE, result)
 }

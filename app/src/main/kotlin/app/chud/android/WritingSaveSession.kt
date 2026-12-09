@@ -32,8 +32,8 @@ internal class WritingSaveSession(
         pending = journal.read(requireNotNull(scope)); ready = true
         if (pending?.phase == WritingSavePhase.SAVED) finish(requireNotNull(pending))
     }
-    fun save(target: WritingSaveTarget, base: WritingSaveBase, content: String) = change(target,
-        { base to writingBodyDigest(content) }, null) { intent, grant -> workspace.saveWriting(intent, content, grant) }
+    fun save(target: WritingSaveTarget, base: WritingSaveBase, content: String, firstEmailHeaders: app.chud.core.WritingEmailHeaders? = null) = change(target,
+        { base to writingBodyDigest(content) }, null, firstEmailHeaders) { intent, grant -> workspace.saveWriting(intent, content, firstEmailHeaders, grant) }
 
     fun restoreVersion(target: WritingSaveTarget, current: WritingLibraryObservation, historical: WritingLibraryHistorical, cursor: String?) {
         val body = current.content ?: return
@@ -43,16 +43,21 @@ internal class WritingSaveSession(
         }
     }
     private fun change(target: WritingSaveTarget, prepare: () -> Pair<WritingSaveBase, String>, restoreVersion: WritingLibraryVersion?,
+        firstEmailHeaders: app.chud.core.WritingEmailHeaders? = null,
         send: suspend (WritingSaveIntent, suspend () -> Boolean) -> WritingSaveResult) {
         if (!ready || pending != null || busy || !current()) return
         val token = epoch
         val action = if (restoreVersion == null) "Save" else "Restore"
         launch {
             completion = null; checkedDifferent = null
-            val (base, digest) = withContext(Dispatchers.Default) { prepare() }
+            val (base, digest, headersDigest) = withContext(Dispatchers.Default) {
+                if (!target.recordPresent && target.variant == "email") require(firstEmailHeaders != null)
+                val (base, digest) = prepare()
+                Triple(base, digest, firstEmailHeaders?.let(::writingEmailDigest))
+            }
             val qualified = workspace.writingSaveTarget(requireNotNull(scope), generation, target, base)
             val fresh = if (restoreVersion != null) qualified.copy(title = null, variant = null) else qualified
-            val intent = WritingSaveIntent(requireNotNull(scope), generation, UUID.randomUUID().toString(), fresh, base, digest, restoreVersion)
+            val intent = WritingSaveIntent(requireNotNull(scope), generation, UUID.randomUUID().toString(), fresh, base, digest, restoreVersion, headersDigest)
             pending = journal.stage(intent)
             val result = send(intent) {
                 val claimed = current() && journal.claim(intent)
@@ -79,9 +84,11 @@ internal class WritingSaveSession(
         if (old.phase != WritingSavePhase.UNKNOWN) return
         launch {
             checkedDifferent = null
-            val observation = workspace.writingSaveObservation(old.intent.scope, generation, old.intent.target)
+            val observation = workspace.writingSaveObservation(old.intent.scope, generation, old.intent.target, old.intent.emailHeadersDigest != null)
             val restoring = old.intent.restoreVersion != null
-            if (observation.digest == old.intent.submittedDigest && (!restoring || observation.version != null && observation.version != old.intent.base.version)) {
+            if (observation.digest == old.intent.submittedDigest &&
+                (old.intent.emailHeadersDigest == null || observation.emailHeadersDigest == old.intent.emailHeadersDigest) &&
+                (!restoring || observation.version != null && observation.version != old.intent.base.version)) {
                 val number = observation.version?.number.takeIf { restoring }
                 check(journal.acknowledge(old.intent, observation.version, number))
                 pending = old.copy(phase = WritingSavePhase.SAVED, receipt = observation.version, restoredNumber = number)

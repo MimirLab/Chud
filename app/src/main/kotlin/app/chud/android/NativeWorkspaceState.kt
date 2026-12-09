@@ -517,12 +517,13 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
         if (!target.sameDocument(fresh) || target.library == null && app.chud.core.provider.writingBodyDigest(requireNotNull(document.content)) != base.digest) throw ProviderReadFailure(409)
         return fresh
     }
-    internal suspend fun saveWriting(intent: WritingSaveIntent, content: String, grant: suspend () -> Boolean): WritingSaveResult {
+    internal suspend fun saveWriting(intent: WritingSaveIntent, content: String, firstEmailHeaders: app.chud.core.WritingEmailHeaders? = null,
+        grant: suspend () -> Boolean): WritingSaveResult {
         require(intent.restoreVersion == null)
         if (intent.scope != accountScope || intent.generation != workspaceGeneration) throw ProviderReadFailure(409)
         // A returned write receipt belongs to the original intent even if the selected account changed meanwhile.
         // Its caller commits it before deciding whether the current UI can display that result.
-        return source.saveWriting(intent, content) {
+        return source.saveWriting(intent, content, firstEmailHeaders) {
             intent.scope == accountScope && intent.generation == workspaceGeneration && !conversationDeleted(intent.scope, intent.target.conversation) && grant()
         }
     }
@@ -533,8 +534,8 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
             intent.scope == accountScope && intent.generation == workspaceGeneration && !conversationDeleted(intent.scope, intent.target.conversation) && grant()
         }
     }
-    internal suspend fun writingSaveObservation(scope: String, generation: Long, target: app.chud.core.provider.WritingSaveTarget) =
-        inWorkspaceScope(scope, generation) { source.writingSaveObservation(scope, target) }
+    internal suspend fun writingSaveObservation(scope: String, generation: Long, target: app.chud.core.provider.WritingSaveTarget, checkEmailHeaders: Boolean = false) =
+        inWorkspaceScope(scope, generation) { source.writingSaveObservation(scope, target, checkEmailHeaders) }
 
     internal fun canCreateProject(scope: String, generation: Long) = scope == accountScope && generation == workspaceGeneration &&
         selected == null && !projectsOpen && settingsPage == null && !connectionOpen

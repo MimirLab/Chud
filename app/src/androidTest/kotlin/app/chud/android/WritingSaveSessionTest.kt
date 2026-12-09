@@ -15,6 +15,8 @@ internal open class WritingFixtureFeed : ProjectFixtureFeed() {
     val conversation = "00000000-0000-4000-8000-000000000088"
     var body = "# Workshop notes\n\nSynthetic document."
     var library = false
+    var rawEmail = false
+    var emailHeaders: app.chud.core.WritingEmailHeaders? = null
     var libraryBody = "# Library document\n\nCurrent synthetic Library text."
     var libraryVersion = WritingLibraryVersion("file-before", 2)
     var currentAccount = account
@@ -27,19 +29,22 @@ internal open class WritingFixtureFeed : ProjectFixtureFeed() {
     val writes = mutableListOf<WritingSaveIntent>()
     override suspend fun list(offset: Int, scope: String?) = ProviderConversationPage(currentAccount, emptyList(), null)
     override suspend fun thread(id: String, scope: String): ProviderThread {
-        val record = JSONObject().put("id", "doc").put("index", 3).put("content", body).put("title", "Workshop notes")
+        val record = JSONObject().put("id", "doc").put("index", if (emailHeaders == null) 3 else 0).put("content", body).put("title", "Workshop notes")
+        emailHeaders?.let { record.put("variant", "email").put("metadata", it.json()) }
         if (library) record.put("library_file_id", "library-doc")
         val message = JSONObject().put("id", "message").put("author", JSONObject().put("role", "assistant")).put("status", "finished_successfully")
-            .put("content", JSONObject().put("content_type", "text").put("parts", JSONArray().put(":::writing{id=\"doc\"}\nOriginal\n:::")))
-            .put("metadata", JSONObject().put("writing_blocks", JSONObject().put("doc", record)))
+            .put("content", JSONObject().put("content_type", "text").put("parts", JSONArray().put(":::writing{id=\"doc\"" +
+                (if (emailHeaders != null) " variant=\"email\" subject=\"Original subject\" recipient=\"initial@example.test\"" else "") + "}\nOriginal\n:::")))
+        if (!rawEmail) message.put("metadata", JSONObject().put("writing_blocks", JSONObject().put("doc", record)))
         val graph = JSONObject().put("reply", JSONObject().put("parent", JSONObject.NULL).put("message", message))
         return ProviderResponse.parse(JSONObject().put("scope", account).put("payload", JSONObject().put("conversation_id", id).put("current_node", "reply").put("mapping", graph)).toString()).thread(id)
     }
     suspend fun target(): WritingSaveTarget = thread(conversation, account).visibleMessages().single().let { it.writingSaveTarget(conversation, "reply", it.blocks.single().documents.single())!! }
-    override suspend fun saveWriting(intent: WritingSaveIntent, content: String, grant: suspend () -> Boolean): WritingSaveResult {
+    override suspend fun saveWriting(intent: WritingSaveIntent, content: String, firstEmailHeaders: app.chud.core.WritingEmailHeaders?, grant: suspend () -> Boolean): WritingSaveResult {
         beforePermission(); if (!grant()) throw ProviderReadFailure(409)
         afterPermission(intent); writes += intent
         if (applySave && !refused) {
+            firstEmailHeaders?.let { assertEquals(writingEmailDigest(it), intent.emailHeadersDigest); emailHeaders = it; rawEmail = false }
             if (library) {
                 assertEquals(libraryVersion, intent.base.version); assertEquals(writingBodyDigest(libraryBody), intent.base.digest)
                 libraryBody = content; libraryVersion = WritingLibraryVersion("file-saved", libraryVersion.number + 1)
@@ -48,8 +53,9 @@ internal open class WritingFixtureFeed : ProjectFixtureFeed() {
         if (loseResponse) throw ProviderReadFailure(0)
         return WritingSaveResult(!refused, refused, true, if (refused) 403 else 200, libraryVersion.takeIf { library })
     }
-    override suspend fun writingSaveObservation(scope: String, target: WritingSaveTarget): WritingSaveObservation {
-        observationReads++; return WritingSaveObservation(writingBodyDigest(if (library) libraryBody else body), libraryVersion.takeIf { library })
+    override suspend fun writingSaveObservation(scope: String, target: WritingSaveTarget, checkEmailHeaders: Boolean): WritingSaveObservation {
+        observationReads++; return WritingSaveObservation(writingBodyDigest(if (library) libraryBody else body), libraryVersion.takeIf { library },
+            emailHeaders?.takeIf { checkEmailHeaders && !rawEmail }?.let(::writingEmailDigest))
     }
     override suspend fun writingLibrary(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?) =
         WritingLibraryObservation(libraryVersion, libraryBody.takeUnless { known == libraryVersion })
@@ -57,6 +63,39 @@ internal open class WritingFixtureFeed : ProjectFixtureFeed() {
 
 class WritingSaveSessionTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    @Test fun rawEmailUncertaintyChecksTheFrozenHeadersWithoutPersistingThemOrSendingAgain() = run { directory ->
+        val headers = app.chud.core.WritingEmailHeaders("Original subject", "initial@example.test", null, null)
+        val feed = WritingFixtureFeed().apply { rawEmail = true; emailHeaders = headers; body = "Original"; loseResponse = true }
+        val (workspace, session) = open(feed, directory)
+        session.save(feed.target(), WritingSaveBase(writingBodyDigest("Original"), null), "Edited email", headers)
+        until { !session.busy }
+        assertEquals(1, feed.writes.size)
+        val old = requireNotNull(WritingSaveJournal(context, directory).read(feed.account))
+        assertEquals(WritingSavePhase.UNKNOWN, old.phase)
+        assertEquals(writingEmailDigest(headers), old.intent.emailHeadersDigest)
+        assertFalse(old.intent.json().toString().contains("initial@example.test"))
+        assertFalse(old.intent.json().toString().contains("Original subject"))
+        feed.emailHeaders = headers.copy(subject = "Different observed subject")
+        session.dispose()
+        val restored = WritingSaveSession(workspace, this, WritingSaveJournal(context, directory))
+        restored.bind(feed.account, workspace.workspaceGeneration); until { restored.ready && !restored.busy }
+        restored.check(); until { !restored.busy }
+        assertTrue(restored.canReview); assertEquals(WritingSavePhase.UNKNOWN, restored.pending?.phase)
+        assertEquals(1, feed.writes.size)
+        feed.emailHeaders = headers
+        restored.check(); until { !restored.busy }
+        assertNull(restored.pending); assertNotNull(restored.completion)
+        assertEquals(1, feed.writes.size); assertEquals(2, feed.observationReads)
+    }
+
+    @Test fun aRawEmailWithoutItsHeaderSnapshotCannotStageOrDispatch() = run { directory ->
+        val feed = WritingFixtureFeed().apply { rawEmail = true; emailHeaders = app.chud.core.WritingEmailHeaders("Original subject", "initial@example.test", null, null) }
+        val (_, session) = open(feed, directory)
+        session.save(feed.target(), WritingSaveBase(writingBodyDigest("Original"), null), "Must stay unsent")
+        until { !session.busy }
+        assertTrue(feed.writes.isEmpty()); assertNull(WritingSaveJournal(context, directory).read(feed.account))
+        assertNotNull(session.notice)
+    }
     private suspend fun until(test: () -> Boolean) = withTimeout(5_000) { while (!test()) delay(5) }
     private fun run(test: suspend CoroutineScope.(String) -> Unit) = runBlocking { withContext(Dispatchers.Main) {
         val directory = "writing-fixture-${UUID.randomUUID()}"; val jobs = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

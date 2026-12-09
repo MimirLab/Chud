@@ -1,6 +1,6 @@
-# Current Library document media — development work
+# Current Library document media — 0.1.78
 
-The0.1.77 release reads current Library document text but omits its new sandbox assets. This follow-up adds native image reading/gallery/original-byte download and file-link actions inside the full current document reader. It is separate from the published0.1.77 APK. Inline prefixes, historical versions, unsaved editor Preview, shared snapshots and Page content without a qualified Library writing binding do not inherit this new current-version path.
+The0.1.77 release reads current Library document text but omits its new sandbox assets. This follow-up adds native image reading/gallery/original-byte download and file-link actions inside the full current document reader. It ships in0.1.78; the published0.1.77 APK does not contain it. Inline prefixes, historical versions, unsaved editor Preview, shared snapshots and Page content without a qualified Library writing binding do not inherit this new current-version path.
 
 ## Source review and design
 
@@ -34,6 +34,8 @@ The final clean build, debug/test/release assemblies and lint pass in2minutes21s
 
 On an8x8 synthetic PNG, the final clean companion reports first-worker-request272.46ms, a warm read under a new document version7.70ms and a graph-head cache hit0.043ms. Two source loads cover the first and changed-version reads; the head-only change adds none. These are a small fixture's client/worker/cache costs, not device/network/large-document benchmarks or proof of a freshly created OS process. The known synthetic document screen is visually reviewed.
 
-The development version remains0.1.77 locally; this media code is not in its published APK. A later publication must use an increased version/code and new tag rather than replacing the existing release assets.
+At the earlier development checkpoint the local version was still0.1.77; that media code was absent from its published APK. Release0.1.78 uses a new version/code/tag and keeps the original0.1.77 assets intact.
 
 The final clean companion completes25selected native cases in147.837seconds with25passes and no failures/skips. This combined run includes both new media cases plus the full document, editor/history/Restore UI and inline-preview groups. It is distinct from the earlier failed25-case and focused two-case attempts. Authenticated Library assets and physical devices remain unqualified.
+
+A later bounded retained-account availability check reads one Library metadata page, one Work model’s composer offerings and two previously guarded synthetic chats. It finds no qualified current Library writing/media source among those selected inputs. The Library page reports more entries; that read is not an account-wide inventory or evidence that other contexts lack documents. No producer or Save is replayed. The new current-version media path therefore retains its authenticated qualification gap.

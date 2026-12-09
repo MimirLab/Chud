@@ -30,7 +30,8 @@ Chud wraps your own signed-in ChatGPT session in a native Android workspace, wit
 
 - **Work the controls.** Pick account-available model releases, tiers and thinking effort from the composer. Keep model, effort and files with the draft while you make your next tweak.
 - **Pick da right gizmo.** Choose the tools offered by your account from the composer menu. Keep that choice with your prompt, files and queued follow-up.
-- **Hammer out da documents.** Open writing panels in a native reader, edit with Preview and Undo/Redo, and save changes to ChatGPT. Browse Library document versions and explicitly restore an earlier version while keeping your unsaved draft.
+- **Hammer out da documents.** Open writing panels in a native reader, edit with Preview and Undo/Redo, and save changes to ChatGPT. Browse Library document versions and explicitly restore an earlier version while keeping your unsaved draft. Open current Library images and linked files in native controls.
+- **Keep da dispatch straight.** Read email draft headers, edit the body, and keep its Subject and recipients intact when saving to ChatGPT. Copy or download the draft with its headers.
 - **Watch da work.** Follow streamed thinking summaries, tool activity and supported nested agent updates in their own native tree. Inspect the task and available result while keeping your parent draft ready.
 - **Listen while you build.** Play ChatGPT’s own Read Aloud audio through a persistent deck with buffering, seeking, ±15-second skips, speed control up to 3× and an audio queue.
 - **Keep your place.** Branch drafts, expand long prompts, queue follow-ups and recover uncertain sends through explicit delivery checks.
@@ -60,6 +61,8 @@ The [user guide](docs/using-chud.md) explains the available controls and their c
 <img src="docs/screenshots/writing-editor.png" width="30%" alt="Native writing editor with formatting, Save and Undo controls" />
 <img src="docs/screenshots/writing-history.png" width="30%" alt="Native historical document reader with current-version status and Restore controls" />
 </p>
+
+<p align="center"><img src="docs/screenshots/writing-email.png" width="35%" alt="Native email draft with current To, Cc, Bcc and Subject fields, plus Copy and download controls" /></p>
 
 Screenshots use synthetic demonstration data. Model offers and account values come from the signed-in account.
 

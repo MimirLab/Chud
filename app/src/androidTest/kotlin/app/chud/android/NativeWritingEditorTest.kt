@@ -21,6 +21,29 @@ import org.junit.Rule
 import org.junit.Test
 
 class NativeWritingEditorTest {
+    @Test fun rawEmailDisplaysAndCopiesItsHeadersThenPreservesThemWhenSavingTheBody() {
+        val headers = app.chud.core.WritingEmailHeaders("Original subject", "initial@example.test", null, null)
+        val feed = install(WritingFixtureFeed().apply { rawEmail = true; emailHeaders = headers; body = "Original" })
+        compose.onNodeWithText("Original subject").assertIsDisplayed()
+        compose.onNodeWithText("initial@example.test").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Copy document").performClick()
+        compose.runOnIdle {
+            val manager = context.getSystemService(android.content.ClipboardManager::class.java)
+            val copied = manager.primaryClip?.getItemAt(0)?.coerceToText(context).toString()
+            assertEquals("To: initial@example.test\nSubject: Original subject\n\nOriginal", copied)
+        }
+        compose.onNodeWithText("Edit document").performClick()
+        compose.onNodeWithText("Headers are read-only").assertIsDisplayed()
+        compose.onNodeWithText("Show email headers").assertIsDisplayed()
+        compose.onNodeWithTag("writing_editor").performTextReplacement("Edited email body")
+        compose.onNode(hasText("Save") and hasClickAction()).performClick()
+        compose.waitUntil(5_000) { !saves.busy && saves.pending == null && saves.completion != null }
+        compose.runOnIdle {
+            assertEquals("Edited email body", feed.body); assertEquals(headers, feed.emailHeaders)
+            assertEquals(writingEmailDigest(headers), feed.writes.single().emailHeadersDigest)
+        }
+        compose.onNodeWithText("All changes saved").assertIsDisplayed()
+    }
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val directory = "writing-editor-fixture-${UUID.randomUUID()}"

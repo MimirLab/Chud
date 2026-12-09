@@ -101,11 +101,13 @@ internal fun NativeWritingDocument(
         }
     }
     val body = if (editor.active) editor.field.text.toString() else loadedBody
+    var headersExpanded by remember(document.key, editor.active) { mutableStateOf(!editor.active) }
+    fun copyBody(value: String): String = app.chud.core.writingMarkdownForCopy(value).let { plain -> document.emailHeaders?.withBody(plain) ?: plain }
     val closeDocument = { if (editor.dirty) { leaveAfterDiscard = true; confirmDiscard = true } else close() }
     ExpandedMessageWindow(document.title?.takeIf { it.isNotBlank() } ?: if (document.variant == "email") "Email draft" else "Document",
         windowTag, closeDocument, actions = {
             if (libraryBacked) WorkspaceIconButton(WorkspaceGlyph.REFRESH, "Refresh document", { jobs.launch { library.refresh() } }, libraryTarget != null && !library.busy)
-            WorkspaceIconButton(WorkspaceGlyph.COPY, "Copy document", { if (body != null) copyChatText(context, "ChatGPT document", app.chud.core.writingMarkdownForCopy(body)) }, body != null)
+            WorkspaceIconButton(WorkspaceGlyph.COPY, "Copy document", { if (body != null) copyChatText(context, "ChatGPT document", copyBody(body)) }, body != null)
             WorkspaceIconButton(WorkspaceGlyph.DOWNLOAD, "Download document", {
                 if (body != null && !busy) {
                     busy = true; notice = null
@@ -113,7 +115,7 @@ internal fun NativeWritingDocument(
                         try {
                             val ready = ReplyFileCapture(context)
                             capture = ready
-                            withContext(Dispatchers.IO) { ready.write(body.toByteArray(Charsets.UTF_8)) }
+                            withContext(Dispatchers.IO) { ready.write((if (document.variant == "email") copyBody(body) else body).toByteArray(Charsets.UTF_8)) }
                             chooseLocation.launch(ReplySaveName((document.title?.takeIf { it.isNotBlank() } ?: "ChatGPT document") + ".md", "text/markdown"))
                         } catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { capture?.close(); capture = null; busy = false; notice = "Couldn’t prepare the document download." }
@@ -122,6 +124,20 @@ internal fun NativeWritingDocument(
             }, body != null && !busy)
         }) {
         if (busy || libraryBacked && library.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (document.variant == "email") {
+            val email = document.emailHeaders
+            if (email == null) Text("Email headers unavailable.", Modifier.padding(16.dp), style = MaterialTheme.typography.labelMedium)
+            else if (email.text().isEmpty()) Text("No email headers provided.", Modifier.padding(16.dp), style = MaterialTheme.typography.labelMedium)
+            else Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                TextButton(onClick = { headersExpanded = !headersExpanded }) { Text(if (headersExpanded) "Hide email headers" else "Show email headers") }
+                if (headersExpanded) SelectionContainer {
+                    WritingEmailHeaderRows(email, Modifier.fillMaxWidth().heightIn(max = 180.dp)
+                        .verticalScroll(rememberScrollState()).testTag("writing_email_headers"))
+                }
+                if (editor.active) Text("Headers are read-only", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (libraryBacked) Text(library.error ?: if (libraryObservation != null) "Saved in Library" else if (libraryTarget == null)
             "This document is still arriving." else "Loading current document…", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium)
         notice?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium) }
@@ -135,7 +151,7 @@ internal fun NativeWritingDocument(
                     TextButton(onClick = editor::togglePreview) { Text(if (editor.preview) "Edit" else "Preview") }
                     TextButton(onClick = {
                         val snapshot = editor.field.text.toString(); submitted = snapshot
-                        saves.save(saveTarget, editor.saveBase(), snapshot)
+                        saves.save(saveTarget, editor.saveBase(), snapshot, if (!saveTarget.recordPresent) document.emailHeaders else null)
                     }, enabled = editor.dirty && !editor.remoteChanged && saves.ready && !saves.busy && saves.pending == null &&
                         (!libraryBacked || editor.version != null)) { Text("Save") }
                     TextButton(onClick = { if (editor.dirty) { leaveAfterDiscard = false; confirmDiscard = true } else editor.close() }) { Text("Stop editing") }
@@ -150,6 +166,8 @@ internal fun NativeWritingDocument(
             }
             WritingSaveStatus(saves)
         } else if (document.pageLinked) Text("This document is managed as a Page. Editing isn’t available here yet.", Modifier.padding(16.dp), style = MaterialTheme.typography.labelMedium)
+        else if (document.variant == "email" && !document.firstSaveReady) Text("Editing isn’t available for this email format yet.",
+            Modifier.padding(16.dp), style = MaterialTheme.typography.labelMedium)
         if (editor.active && !editor.preview) {
             Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -206,6 +224,22 @@ internal fun NativeWritingDocument(
             }, modifier = Modifier.fillMaxWidth().padding(start = ((heading.level - 1) * 8).coerceAtMost(32).dp)) { Text(heading.label, Modifier.fillMaxWidth()) }
         }
     }, confirmButton = { TextButton(onClick = { showOutline = false }) { Text("Close") } })
+}
+
+/** Shared readable fields, independent of the body editor's text and Undo history. */
+@Composable
+internal fun WritingEmailHeaderRows(headers: app.chud.core.WritingEmailHeaders, modifier: Modifier = Modifier, compact: Boolean = false) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val fields = listOf("To" to headers.recipient, "Cc" to headers.cc, "Bcc" to headers.bcc, "Subject" to headers.subject)
+        for ((label, value) in fields) if (!value.isNullOrEmpty() && (!compact || label == "To" || label == "Subject")) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(label, Modifier.widthIn(min = 48.dp), style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (compact) 2 else Int.MAX_VALUE, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 @Composable

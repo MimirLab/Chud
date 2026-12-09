@@ -46,7 +46,7 @@ fun ConversationMessage.textWithSources(libraryBodies: Map<String, String> = emp
         block.displayText?.let { original ->
             val boundaries = block.documents.writingBoundaries()
             if (block.citations.isEmpty() && block.documents.none { it.libraryFileId != null && it.key in libraryBodies })
-                return@let writingMarkdownForCopy(original, boundaries)
+                return@let writingMarkdownForCopy(original, boundaries, block.documents)
             val anchors = mutableListOf<CitationAnchor>()
             val documents = mutableListOf<MarkdownReplacement>()
             fun visit(node: org.commonmark.node.Node) {
@@ -56,7 +56,8 @@ fun ConversationMessage.textWithSources(libraryBodies: Map<String, String> = emp
                     if (current != null) {
                         // Copy each current body independently, without parsing it as part of the
                         // surrounding reply or inheriting that reply's old citation receipts.
-                        val body = writingMarkdownForCopy(current)
+                        val plain = writingMarkdownForCopy(current)
+                        val body = document.emailHeaders?.withBody(plain) ?: plain
                         documents += MarkdownReplacement(node.parentOffset, node.sourceEnd(),
                             " ".repeat(node.parentPadding) + body.split('\n').joinToString("\n" + node.parentPrefix))
                         return
@@ -71,7 +72,7 @@ fun ConversationMessage.textWithSources(libraryBodies: Map<String, String> = emp
                 else retainedReferences += anchor.reference
             }
             // All ranges refer to the same original text; citation shortening must not move a document boundary.
-            applyMarkdownReplacements(original, documents + writingMarkupCuts(original, boundaries).filterNot { cut ->
+            applyMarkdownReplacements(original, documents + writingMarkupCuts(original, boundaries, block.documents).filterNot { cut ->
                 documents.any { it.start < cut.end && it.end > cut.start }
             } + anchors.map { MarkdownReplacement(it.start, it.end, "[${it.reference + 1}]") })
         }

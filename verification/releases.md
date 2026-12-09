@@ -42,6 +42,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Native email drafts and current document media — v0.1.78
+
+The [v0.1.78 testing build](https://github.com/MimirLab/Chud/releases/tag/v0.1.78), code79, adds native email header summaries/full reading, header-inclusive Copy/export and first body Save, plus galleries and linked-file downloads from current Library documents. The README and guide include a new reviewed synthetic email capture. Original signing and the permanent Obtainium source are retained. [Release verification](native-documents-email-0.1.78.md) separates controlled cases, one authenticated message-backed first email Save and remaining Library/metadata/header-editing/device work.
+
 ## Native documents and composer tools — v0.1.77
 
 The v0.1.77 testing build (versionCode78) adds native writing panels, an independent Markdown editor/Preview/Undo/Redo, current Library previews/full Copy, paged version history and explicit conditional Restore. Account-advertised composer tools keep their choice with drafts and queued prompts. The README, guide and synthetic images reflect these controls. The same signing identity and permanent Obtainium source deliver the update. [Release verification](native-documents-tools-0.1.77.md) separates controlled tests, the authenticated message Save/Search checks and remaining Library/physical-device qualifications.

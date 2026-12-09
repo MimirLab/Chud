@@ -717,6 +717,21 @@
         return {target, record};
     };
 
+    const writingEmailFields = ["subject", "recipient", "cc", "bcc"];
+    const emailHeadersValid = value => value && typeof value === "object" && !Array.isArray(value) &&
+        Object.keys(value).length === 4 && writingEmailFields.every(key => Object.hasOwn(value, key) && (value[key] === null || typeof value[key] === "string"));
+    const writingEmailHash = async headers => writingHash("chud-writing-email-headers-v1\n" +
+        (await Promise.all(writingEmailFields.map(key => headers[key] == null ? "-" : writingHash(headers[key])))).join("\n"));
+    const recordEmailHeaders = record => {
+        const metadata = record.metadata ?? {};
+        const headers = Object.fromEntries(writingEmailFields.map(key => [key, Object.hasOwn(metadata, key) ? metadata[key] : record[key] ?? null]));
+        const contacts = metadata.contacts;
+        if (contacts && typeof contacts === "object" && !Array.isArray(contacts)) for (const key of ["recipient", "cc", "bcc"])
+            headers[key] = (Array.isArray(contacts[key]) ? contacts[key] : []).flatMap(row => typeof row?.email === "string" ? [row.email] : []).join(", ");
+        if (!emailHeadersValid(headers)) throw {code: 409};
+        return headers;
+    };
+
     // Recovery is read-only and stays tied to the same document/branch, even after its content changes.
     const writingSaveObservation = async (session, signal) => {
         const {record} = await writingSaveSource(session, signal, false);
@@ -724,7 +739,8 @@
             const value = await readCurrentLibrary(session, {id: request.id, library: request.library, sourceDigest: request.sourceDigest}, signal);
             return {digest: await writingHash(value.content), version: {file: value.file, number: value.version}};
         }
-        return {digest: record == null ? null : await writingHash(record.content), version: null};
+        return {digest: record == null ? null : await writingHash(record.content), version: null,
+            ...(request.checkEmailHeaders === true ? {emailHeadersDigest: record?.variant === "email" ? await writingEmailHash(recordEmailHeaders(record)) : null} : {})};
     };
 
     const matchingWritingIntent = session => uuid.test(request.operation) && request.intent?.operation === request.operation &&
@@ -737,6 +753,11 @@
         if (!matchingWritingIntent(session) || intent.restoreVersion != null ||
             typeof content !== "string" || new TextEncoder().encode(content).length > 16 * 1024 * 1024 ||
             !/^[a-f0-9]{64}$/.test(intent.base?.digest) || await writingHash(content) !== intent.submittedDigest) throw {code: -1};
+        const seed = intent.emailHeadersDigest != null;
+        if (seed ? request.library != null || request.recordPresent || request.variant !== "email" ||
+            !/^[a-f0-9]{64}$/.test(intent.emailHeadersDigest) || !emailHeadersValid(request.firstEmailHeaders) ||
+            await writingEmailHash(request.firstEmailHeaders) !== intent.emailHeadersDigest : request.firstEmailHeaders != null ||
+            request.recordPresent === false && request.variant === "email") throw {code: -1};
         const source = async current => {
             const value = await writingSaveSource(current);
             if (request.library != null) {
@@ -759,7 +780,8 @@
             const body = library ? {inline_content: content} : {
                 conversation_id: request.id, message_id: request.message, id: request.key, index: String(request.index), updated_at: new Date().toISOString(),
                 writing_block: {content, id: record?.id ?? request.key, index: String(request.index),
-                    metadata: record ? record.metadata : {}, title: record ? record.title : request.title ?? null, variant: record?.variant ?? request.variant ?? "unknown"},
+                    metadata: record ? record.metadata : seed ? {...request.firstEmailHeaders} : {},
+                    title: record ? record.title : request.title ?? null, variant: record?.variant ?? request.variant ?? "unknown"},
             };
             if (cookie("_account") !== current.choice) throw {code: 409};
             dispatched = true;
@@ -783,7 +805,8 @@
     const restoreWriting = async (port, session) => {
         const {intent} = request;
         const selected = intent?.restoreVersion, base = intent?.base;
-        if (!matchingWritingIntent(session) || request.library == null || request.recordPresent !== true || request.content != null ||
+        if (!matchingWritingIntent(session) || intent.emailHeadersDigest != null || request.firstEmailHeaders != null ||
+            request.library == null || request.recordPresent !== true || request.content != null ||
             !fileNodeId(selected?.file) || !Number.isSafeInteger(selected.number) || selected.number < 0 ||
             !fileNodeId(base?.version?.file) || !Number.isSafeInteger(base.version.number) || base.version.number < 0 ||
             selected.number === base.version.number || !/^[a-f0-9]{64}$/.test(base.digest) || !/^[a-f0-9]{64}$/.test(intent.submittedDigest)) throw {code: -1};

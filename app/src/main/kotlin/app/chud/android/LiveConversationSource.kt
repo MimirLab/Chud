@@ -178,9 +178,9 @@ internal interface ConversationFeed {
     suspend fun writingLibraryPreview(scope: String, target: WritingLibraryTarget, known: WritingLibraryVersion?): WritingLibraryPreview = throw ProviderReadFailure(-3)
     suspend fun writingLibraryHistory(scope: String, target: WritingLibraryTarget, cursor: String?): WritingLibraryHistory = throw ProviderReadFailure(-3)
     suspend fun writingLibraryHistorical(scope: String, target: WritingLibraryTarget, cursor: String?, version: WritingLibraryVersion): WritingLibraryHistorical = throw ProviderReadFailure(-3)
-    suspend fun saveWriting(intent: WritingSaveIntent, content: String, grant: suspend () -> Boolean): WritingSaveResult = throw ProviderReadFailure(-3)
+    suspend fun saveWriting(intent: WritingSaveIntent, content: String, firstEmailHeaders: app.chud.core.WritingEmailHeaders? = null, grant: suspend () -> Boolean): WritingSaveResult = throw ProviderReadFailure(-3)
     suspend fun restoreWriting(intent: WritingSaveIntent, cursor: String?, grant: suspend () -> Boolean): WritingSaveResult = throw ProviderReadFailure(-3)
-    suspend fun writingSaveObservation(scope: String, target: app.chud.core.provider.WritingSaveTarget): WritingSaveObservation = throw ProviderReadFailure(-3)
+    suspend fun writingSaveObservation(scope: String, target: app.chud.core.provider.WritingSaveTarget, checkEmailHeaders: Boolean = false): WritingSaveObservation = throw ProviderReadFailure(-3)
     suspend fun composerTools(scope: String, target: app.chud.core.provider.ComposerToolsTarget): app.chud.core.provider.ProviderComposerTools = throw ProviderReadFailure(-3)
     suspend fun cachedComposerTools(scope: String): app.chud.core.provider.ProviderComposerTools? = null
     suspend fun embeddedImage(target: EmbeddedImageTarget): ByteArray
@@ -595,9 +595,9 @@ internal class LiveConversationSource(private val context: Context, private val 
         }
     }
 
-    override suspend fun saveWriting(intent: WritingSaveIntent, content: String, grant: suspend () -> Boolean): WritingSaveResult {
+    override suspend fun saveWriting(intent: WritingSaveIntent, content: String, firstEmailHeaders: app.chud.core.WritingEmailHeaders?, grant: suspend () -> Boolean): WritingSaveResult {
         require(intent.restoreVersion == null)
-        return changeWriting(intent, "saveWriting", { put("content", content) }, grant)
+        return changeWriting(intent, "saveWriting", { put("content", content).put("firstEmailHeaders", firstEmailHeaders?.json()) }, grant)
     }
 
     override suspend fun restoreWriting(intent: WritingSaveIntent, cursor: String?, grant: suspend () -> Boolean): WritingSaveResult {
@@ -626,14 +626,17 @@ internal class LiveConversationSource(private val context: Context, private val 
         } }
     }
 
-    override suspend fun writingSaveObservation(scope: String, target: app.chud.core.provider.WritingSaveTarget): WritingSaveObservation = writingSaveLock.withLock {
+    override suspend fun writingSaveObservation(scope: String, target: app.chud.core.provider.WritingSaveTarget, checkEmailHeaders: Boolean): WritingSaveObservation = writingSaveLock.withLock {
         if (closed) throw ProviderReadFailure(0)
         val transport = LiveConversationSource(context); writingSaveTransport = transport
         try {
-            val packet = transport.readWire(target.json().put("kind", "writingSaveObservation"), scope, cancelRemote = true)
+            val packet = transport.readWire(target.json().put("kind", "writingSaveObservation").put("checkEmailHeaders", checkEmailHeaders), scope, cancelRemote = true)
             val data = JSONObject(packet).also { require(it.getString("scope") == scope) }.getJSONObject("payload")
             val digest = if (data.isNull("digest")) null else data.getString("digest").also { require(it.matches(Regex("[a-f0-9]{64}"))) }
-            WritingSaveObservation(digest, data.optJSONObject("version")?.writingVersion()).also { require((target.library == null) == (it.version == null)) }
+            val headers = if (!data.has("emailHeadersDigest") || data.isNull("emailHeadersDigest")) null else data.getString("emailHeadersDigest").also {
+                require(it.matches(Regex("[a-f0-9]{64}")))
+            }
+            WritingSaveObservation(digest, data.optJSONObject("version")?.writingVersion(), headers).also { require((target.library == null) == (it.version == null)) }
         } finally { withContext(NonCancellable + Dispatchers.Main.immediate) {
             transport.close(); if (writingSaveTransport === transport) writingSaveTransport = null
         } }

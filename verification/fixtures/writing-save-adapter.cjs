@@ -9,16 +9,25 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const scope=hash(JSON.stringify(['synthetic',account]));
 const original=':::writing{id="doc"}\nOriginal document\n:::';
 const old='Saved document', content='Edited document 🛠';
+const emailHeaders={subject:'Workshop 🛠',recipient:'reader@example.test',cc:null,bcc:''};
+const emailHash=value=>hash('chud-writing-email-headers-v1\n'+['subject','recipient','cc','bcc'].map(k=>value[k]==null?'-':hash(value[k])).join('\n'));
 const sourceDigest=hash('chud-writing-source-v1\n'+hash(original)+'\n'+hash('doc')+':3:'+hash('doc')+':'+hash(old)+'\n');
 
 async function run(mode='message', overrides={}) {
     const library=mode.startsWith('library');
-    const raw=mode==='first-save';
+    const email=mode.startsWith('email-');
+    const raw=mode==='first-save'||email&&!['email-saved','email-observe','email-observe-contacts','email-observe-variant','email-observe-malformed'].includes(mode);
     const target={id,head:'reply',node:'reply',message:'message',key:'doc',index:3,recordId:raw?null:'doc',recordPresent:!raw,
-        library:library?'library-doc':null,sourceDigest:raw?hash(original):sourceDigest,title:'Synthetic title',variant:'document',...overrides};
+        library:library?'library-doc':null,sourceDigest:raw?hash(original):sourceDigest,title:'Synthetic title',variant:email?'email':'document',...overrides};
     const intent={scope,generation:1,operation,target:{...target},base:{digest:hash(library?'Library document':raw?'Original document':old),
         version:library?{file:'file-before',number:2}:null},submittedDigest:hash(content)};
-    const request={nonce:'fixture',kind:mode==='observe'?'writingSaveObservation':'saveWriting',scope,operation,...target,intent,content};
+    if(email&&raw)intent.emailHeadersDigest=emailHash(emailHeaders);
+    const request={nonce:'fixture',kind:mode==='observe'||mode.startsWith('email-observe')?'writingSaveObservation':'saveWriting',scope,operation,...target,intent,content,
+        ...(email&&raw?{firstEmailHeaders:{...emailHeaders}}:{}),...(mode.startsWith('email-observe')?{checkEmailHeaders:true}:{})};
+    if(mode==='email-missing')delete request.firstEmailHeaders;
+    if(mode==='email-hash')request.firstEmailHeaders.subject='Wrong subject';
+    if(mode==='email-extra')request.firstEmailHeaders.extension='Do not merge';
+    if(mode==='email-unbound')delete request.intent.emailHeadersDigest;
     if (mode==='intent-mismatch') request.intent.target.node='other';
     if (mode==='bad-body') request.content+='changed';
     let listener, cookie='', wire='', packet, code, graphs=0, versions=0, writes=0, permission=0, sent;
@@ -42,8 +51,11 @@ async function run(mode='message', overrides={}) {
         if(url==='/backend-api/conversation/'+id) {
             graphs++;
             if(mode==='denied') return new Response(null,{status:403});
-            const record={id:'doc',index:3,content:old,title:'Provider title',variant:'document',
-                metadata:{preserved:{value:'synthetic'},unknown_flag:true},...(library?{library_file_id:'library-doc'}:{})};
+            const record={id:'doc',index:3,content:old,title:'Provider title',variant:email?'email':'document',
+                metadata:{preserved:{value:'synthetic'},unknown_flag:true,...(email?emailHeaders:{})},...(library?{library_file_id:'library-doc'}:{})};
+            if(mode==='email-observe-contacts')record.metadata.contacts={recipient:[{email:'contact@example.test',id:'opaque-unused'}]};
+            if(mode==='email-observe-variant')record.variant='document';
+            if(mode==='email-observe-malformed')record.metadata.subject={bad:true};
             if(mode==='page')record.page_id='synthetic-page';
             if(mode==='promoted'&&graphs>1)record.library_file_id='library-doc';
             if(mode==='changed'&&graphs>1)record.content='Another device edit';
@@ -51,7 +63,7 @@ async function run(mode='message', overrides={}) {
             if(mode==='record-id')record.id='another';
             if(mode==='null-metadata')record.metadata=null;
             if(mode==='malformed')record.content=8;
-            const metadata={...(raw?{}:{writing_blocks:{doc:record}})};
+            const metadata={...(raw&&!(mode==='email-promoted'&&graphs>1)?{}:{writing_blocks:{doc:record}})};
             if(mode==='hidden')metadata.is_visually_hidden_from_conversation=true;
             if(mode==='optimistic')metadata.codex_optimistic_steering_assistant=true;
             const message={id:'message',author:{role:mode==='user'?'user':'assistant'},channel:'final',
@@ -113,5 +125,22 @@ async function run(mode='message', overrides={}) {
         const r=await run('message',overrides);assert.equal(r.writes,0);assert.equal(r.permission,0);count++;
     }
     const observed=await run('observe');assert.equal(observed.packet.digest,hash(old));assert.equal(observed.writes,0);assert.equal(observed.permission,0);count++;
+    for(const mode of ['email-first','email-saved']){
+        const r=await run(mode);assert.equal(r.writes,1);assert.equal(r.packet.acknowledged,true);
+        assert.equal(r.sent.writing_block.variant,'email');
+        assert.deepEqual(r.sent.writing_block.metadata,mode==='email-first'?emailHeaders:{preserved:{value:'synthetic'},unknown_flag:true,...emailHeaders});count++;
+    }
+    for(const mode of ['email-missing','email-hash','email-extra','email-unbound']){
+        const r=await run(mode);assert.equal(r.writes,0);assert.equal(r.permission,0);assert.equal(r.code,-1);count++;
+    }
+    const promotedEmail=await run('email-promoted');assert.equal(promotedEmail.writes,0);assert.equal(promotedEmail.permission,1);count++;
+    for(const mode of ['email-observe','email-observe-contacts','email-observe-variant']){
+        const r=await run(mode,{recordPresent:false,recordId:null,sourceDigest:hash(original)});
+        assert.equal(r.writes,0);assert.equal(r.permission,0);assert.equal(r.packet.digest,hash(old));
+        const expected=mode==='email-observe-variant'?null:emailHash(mode==='email-observe-contacts'?{...emailHeaders,recipient:'contact@example.test',cc:'',bcc:''}:emailHeaders);
+        assert.equal(r.packet.emailHeadersDigest,expected);count++;
+    }
+    const malformedEmail=await run('email-observe-malformed');assert.equal(malformedEmail.code,409);assert.equal(malformedEmail.writes,0);count++;
+    assert.equal(emailHash({subject:'🛠 e\u0301',recipient:null,cc:'',bcc:null}),'532ed7837bd48a03645581fa39f02c500d9ad88e444ac642a528b29a07f96aab');count++;
     console.log('Writing Save adapter: '+count+' cases passed');
 })().catch(error=>{console.error(error);process.exitCode=1});
