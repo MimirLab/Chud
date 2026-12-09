@@ -1,0 +1,71 @@
+{
+  "version": "0.1.76",
+  "requirement": "R35",
+  "qualification": "public_source_and_synthetic_native_adapter_tests_fresh_authenticated_and_physical_pending",
+  "donor": {
+    "repository": "https://github.com/B4PT0R/codex-backend-sdk",
+    "revision": "e54bb7c4ddeaea00b57ca1b9a3efaeb7ad6195d3",
+    "snapshot": "supporting-research/donor-snapshots/B4PT0R--codex-backend-sdk/codex_backend_sdk/resources/chatgpt.py",
+    "mechanism": "ChatGPTConversations.delete uses DELETE /conversation/id/{id}; retain dedicated deletion rather than PATCH visibility or bulk operations"
+  },
+  "public_assets": [
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/109308.e6554cbd4b.js",
+      "bytes": 2540261,
+      "sha256": "97784b8cff4bcc4c470adae19a4407b5011922616c20344655ab9ce363911ae2"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/async/28554.0e65771521.js",
+      "bytes": 99945,
+      "sha256": "e301fd012bdb346b2d7cac09359055557a5a7a55ac706ea22070d1ddd18ae521"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/405789.c3fb1282ac.js",
+      "bytes": 2513512,
+      "sha256": "24b7e23d04e500ee367da63c1b575050246731797d9504977ed6459873a78635"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/50536.3e4de24698.js",
+      "bytes": 119437,
+      "sha256": "8e417ab7b830848a4f3f0f04e650de2dfdb0b1bca6202a5a906e42102d7189db"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/848904.36629e2dfc.js",
+      "bytes": 41347,
+      "sha256": "3c8c14a44bba364f25a958b8aacd29f583351ee49a6bd48d3f29fc2223a82674"
+    },
+    {
+      "url": "https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/931992.78cef88221.js",
+      "bytes": 616131,
+      "sha256": "acd15718ff792ff02b92f05328af31c712ecd830dd9636fbff743414fb24983e"
+    }
+  ],
+  "provider_contract": {
+    "module": "QmkR.w",
+    "file_choice": "xT9G preference defaults true; current availability from OMIV.e and xT9G.a",
+    "request": "DELETE /backend-api/conversation/id/{conversation_id}",
+    "query_when_requested_and_available": {
+      "delete_generated_artifacts": true,
+      "delete_uploaded_artifacts": true
+    },
+    "acknowledgement": "Request.safeDelete resolved response, including empty success body, or AOHi.k typed 404 conversation_deleted",
+    "recovery": "Request.safeGet /conversation/{conversation_id}, exact returned ID; typed AOHi.k means deleted, valid graph means present, other missing/denied/transport failure remains unconfirmed",
+    "rejected_alternative": "PATCH /conversations bulk delete has separate prepare/confirm token and identity/request-ID contract; not used for an individual chat"
+  },
+  "native_mechanics": [
+    "native confirmation before dispatch",
+    "expected account/user and current runtime/cookie checks",
+    "retry false; UNKNOWN durably claimed before permission",
+    "one minimal encrypted intent per workspace; no completed-operation archive",
+    "phase-conditional replacement; DELETED local cleanup recovery",
+    "visit-only scoped deleted IDs prevent stale local resurrection",
+    "exact-target queue pause and playback removal; delivery receipts retained"
+  ],
+  "primary_help": "https://help.openai.com/en/articles/8809935-deleting-and-archiving-chats-in-chatgpt",
+  "applied_library": {
+    "handle": "ce_63632e4f5dc85a6497d417b345430baa",
+    "reference": "Roberto Vitillo, Understanding Distributed Systems, second edition",
+    "read_scope": "complete version-verified 1950-character cache invalidation/local cache passage",
+    "application": "Invalidate stale cached metadata and reject late results; a TTL alone does not establish correctness."
+  }
+}

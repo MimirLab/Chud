@@ -52,6 +52,7 @@ internal class ReadAloudPlayback(
     private var audioJob: Job? = null
     private var capture: ReadAloudCapture? = null
     private var player: ExoPlayer? = null
+    private val deletedConversations = mutableSetOf<Pair<String, String>>()
     private var workspace by mutableStateOf<String?>(null)
     private var workspaceGeneration = 0L
     private var reader: String? = null
@@ -137,6 +138,7 @@ internal class ReadAloudPlayback(
     }
 
     fun play(item: ReadAloudItem) {
+        if (item.target.scope to item.target.conversation in deletedConversations) return
         if (item.target.scope != workspace || !beginPlaybackRequest()) return
         val requested = operation
         workspaceCommand(settlePreparation = true) { activeScope, generation ->
@@ -161,11 +163,13 @@ internal class ReadAloudPlayback(
     }
 
     fun enqueue(item: ReadAloudItem) {
+        if (item.target.scope to item.target.conversation in deletedConversations) return
         if (item.target.scope != workspace) return
         val visit = readerGeneration
         workspaceCommand { activeScope, generation ->
             if (current?.sameReply(item) == true) return@workspaceCommand
             val privacy = verifyReply(item) ?: throw ProviderReadFailure(-4)
+            if (item.target.scope to item.target.conversation in deletedConversations) return@workspaceCommand
             if (generation != workspaceGeneration) return@workspaceCommand
             if (!privacy.permitsAutomaticPersistence && (reader != item.target.conversation || visit != readerGeneration)) return@workspaceCommand
             val verified = item.copy(privacy = privacy)
@@ -230,7 +234,8 @@ internal class ReadAloudPlayback(
 
     private fun showEntries(updated: List<ReadAloudItem>, named: ReadAloudItem? = null) {
         val known = listOfNotNull(named, current) + entries
-        entries = updated.filter { it.privacy.permitsAutomaticPersistence || it.target.conversation == reader }.map { item ->
+        entries = updated.filter { it.target.scope to it.target.conversation !in deletedConversations &&
+            (it.privacy.permitsAutomaticPersistence || it.target.conversation == reader) }.map { item ->
             val name = known.firstOrNull { it.sameReply(item) && it.name.isNotBlank() }?.name
             if (name == null) item else item.copy(name = name)
         }
@@ -299,6 +304,15 @@ internal class ReadAloudPlayback(
         onIdle()
     }
 
+    suspend fun conversationDeleted(scope: String, id: String) {
+        deletedConversations.add(scope to id)
+        if (workspace == scope && current?.target?.conversation == id) stop()
+        queueCommands.withLock {
+            val updated = queueStore.update(scope) { items -> items.filterNot { it.target.conversation == id } }
+            if (workspace == scope) showEntries(updated)
+        }
+    }
+
     fun close() {
         stop()
         queueStore.forgetSession()
@@ -308,6 +322,7 @@ internal class ReadAloudPlayback(
     }
 
     private fun start(item: ReadAloudItem, queued: Boolean) {
+        if (item.target.scope to item.target.conversation in deletedConversations) return
         onPreparing()
         clearCurrent()
         current = item

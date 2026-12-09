@@ -66,6 +66,7 @@ internal class RegenerationSession(private val context: Context, private val wor
         val scope = account ?: return
         if (!ready || occupied || !canStart() || !workspace.canActOnReply(scope, generation, target.source.reply) ||
             view != (target.source.reply.conversation to target.source.reply.head)) return
+        completed = null; completedHead = null; published = false
         launch {
             workspace.modelsForReplyDetails(scope, generation)
             val catalogue = requireNotNull(workspace.modelCatalogue)
@@ -83,7 +84,7 @@ internal class RegenerationSession(private val context: Context, private val wor
                     target.source.reply.project, regeneration = target))
             if (!active(request)) throw ProviderReadFailure(409)
             disk { it.activate(request.scope); it.stage(request) }.also { pending = it }
-            completed = null; completedHead = null; published = false; messages = emptyList(); observedMessages = emptySet(); activity = emptyList(); activityRows = emptyList()
+            messages = emptyList(); observedMessages = emptySet(); activity = emptyList(); activityRows = emptyList()
             timing = emptyMap(); hiddenActivity = emptySet(); activityClock = ActivityClock()
             dispatch(request)
         }
@@ -177,6 +178,16 @@ internal class RegenerationSession(private val context: Context, private val wor
         pending = null; error = null
     }
     fun stop() { if (busy && pending?.state != TurnState.READY) account?.let { workspace.stopRegeneration(it, generation) } }
+    suspend fun conversationDeleted(scope: String, id: String) {
+        if (account == scope && listOfNotNull(pending, completed).any { it.request.configuration?.conversationId == id }) {
+            val sessionGeneration = generation
+            epoch++; job?.cancelAndJoin()
+            if (account != scope || generation != sessionGeneration) { disk { it.retireConversation(scope, id) }; return }
+            pending = null; completed = null; completedHead = null; messages = emptyList(); activityRows = emptyList()
+            busy = false; checked = false; error = null
+        }
+        disk { it.retireConversation(scope, id) }
+    }
     fun cancelReady() { val saved = pending ?: return; if (!busy && saved.state == TurnState.READY) launch {
         disk { it.finish(saved.request.scope, saved.request.operationId) }; pending = null
     } }

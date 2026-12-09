@@ -62,6 +62,7 @@ internal fun NativeSettingsDialog(
     signIn: () -> Unit,
     openLink: () -> Unit,
     appLinkAccess: AppLinkAccess? = null,
+    requestDelete: ((ConversationDeleteTarget) -> Unit)? = null,
 ) {
     var aboutOpen by remember(page) { mutableStateOf(false) }
     val title = when (page) {
@@ -99,7 +100,7 @@ internal fun NativeSettingsDialog(
                             ChatGptSettingsPage.ACCOUNT -> AccountSettings(workspace, signIn)
                             ChatGptSettingsPage.USAGE -> UsageSettings(workspace)
                             ChatGptSettingsPage.APPEARANCE -> AppearanceSettings(appearance)
-                            ChatGptSettingsPage.ARCHIVED_CHATS -> ArchivedChatSettings(workspace)
+                            ChatGptSettingsPage.ARCHIVED_CHATS -> ArchivedChatSettings(workspace, requestDelete)
                             ChatGptSettingsPage.DATA_CONTROLS -> DataControlsSettings(workspace)
                             ChatGptSettingsPage.SHARED_LINKS -> SharedLinkSettings(workspace)
                             ChatGptSettingsPage.VOICE -> VoiceSettings(workspace)

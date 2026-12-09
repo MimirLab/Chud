@@ -4,12 +4,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -40,7 +42,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ArchivedChatSettings(workspace: NativeWorkspaceState) {
+internal fun ArchivedChatSettings(workspace: NativeWorkspaceState, requestDelete: ((ConversationDeleteTarget) -> Unit)? = null) {
     val account = workspace.accountScope
     if (account == null) {
         Column(Modifier.padding(20.dp)) {
@@ -93,11 +95,16 @@ internal fun ArchivedChatSettings(workspace: NativeWorkspaceState) {
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 },
-                trailingContent = {
+                supportingContent = {
+                    FlowRow {
                     TextButton(
                         onClick = { restore = ConversationArchiveTarget(account, generation, chat.id, chat.title, archived = false) },
                         modifier = Modifier.semantics { contentDescription = "Restore $title" },
                     ) { Text("Restore") }
+                    if (requestDelete != null) TextButton(onClick = { workspace.deleteTarget(chat)?.let(requestDelete) },
+                        modifier = Modifier.semantics { contentDescription = "Delete $title" },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+                    }
                 },
             )
             HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)

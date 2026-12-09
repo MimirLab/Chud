@@ -17,6 +17,17 @@ data class ProviderSharedLinkPage(val links: List<ProviderSharedLink>, val nextO
 
 enum class SharedLinkRemovalState { REMOVED, SHARED, UNCONFIRMED }
 
+fun ProviderResponse.conversationDeleteFilesAvailable(): Boolean = requireNotNull(payload.boolean("delete_files_available"))
+
+fun ProviderResponse.conversationDeleted(id: String): Boolean {
+    require(shareId.matches(id) && payload.string("id") == id)
+    return when (payload.string("state")) {
+        "deleted" -> true
+        "present" -> false
+        else -> error("Unknown conversation deletion status")
+    }
+}
+
 fun ProviderResponse.sharedLinkRemoval(id: String, workspaceLink: Boolean): SharedLinkRemovalState {
     require(shareId.matches(id) && payload.string("id") == id)
     require(payload.boolean("workspace_link") == workspaceLink)

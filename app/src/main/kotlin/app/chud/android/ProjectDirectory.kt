@@ -24,7 +24,8 @@ internal data class ProjectAvailability(val details: ProviderProjectDetails? = n
 /** One scoped source for the drawer and project workspace, independent of reader requests. */
 internal class ProjectDirectory(
     private val source: ConversationFeed, private val jobs: CoroutineScope,
-    private val cache: ProjectCache? = null, private val invalidated: (Int) -> Unit,
+    private val cache: ProjectCache? = null,
+    private val allowsConversation: (String, String) -> Boolean = { _, _ -> true }, private val invalidated: (Int) -> Unit,
 ) {
     val projects = ProjectListing<ProviderProject>()
     private val children = mutableStateMapOf<String, ProjectListing<ProviderConversation>>()
@@ -56,7 +57,7 @@ internal class ProjectDirectory(
                 catch (_: Exception) { null } ?: return@launch
             if (token != epoch) return@launch
             if (!projects.snapshot.loaded) projects.snapshot = saved.projects
-            saved.chats.forEach { (id, page) -> chats(id).let { if (!it.snapshot.loaded) it.snapshot = page } }
+            saved.chats.forEach { (id, page) -> chats(id).let { if (!it.snapshot.loaded) it.snapshot = page.copy(items = page.items.filter { allowsConversation(scope, it.id) }) } }
             saved.details.forEach { (id, details) ->
                 val current = detailStates[id] ?: ProjectAvailability()
                 if (current.details == null && current.code == null) detailStates[id] = current.copy(details = details)
@@ -97,10 +98,24 @@ internal class ProjectDirectory(
     fun refreshProjects() = refresh(projects, { it.id }, Int.MAX_VALUE) { scope, cursor -> source.projects(scope, cursor) }
     fun refreshChats(project: String) {
         val entry = chats(project)
-        refresh(entry, { it.id }, entry.snapshot.pages.coerceAtLeast(1)) { scope, cursor -> source.projectThreads(project, scope, cursor) }
+        refresh(entry, { it.id }, entry.snapshot.pages.coerceAtLeast(1)) { scope, cursor -> source.projectThreads(project, scope, cursor).let { it.copy(items = it.items.filter { chat -> allowsConversation(scope, chat.id) }) } }
     }
     fun moreProjects() = more(projects, { it.id }) { scope, cursor -> source.projects(scope, cursor) }
-    fun moreChats(project: String) = more(chats(project), { it.id }) { scope, cursor -> source.projectThreads(project, scope, cursor) }
+    fun moreChats(project: String) = more(chats(project), { it.id }) { scope, cursor -> source.projectThreads(project, scope, cursor).let { it.copy(items = it.items.filter { chat -> allowsConversation(scope, chat.id) }) } }
+
+    suspend fun forgetConversation(scope: String, sessionGeneration: Long, id: String) {
+        check(account == scope && generation == sessionGeneration)
+        val token = epoch
+        hydrate?.join()
+        check(token == epoch)
+        writer?.cancelAndJoin()
+        check(token == epoch)
+        cache?.invalidate(scope)
+        check(token == epoch)
+        updateConversation(id, null)
+        writer?.join()
+        check(token == epoch)
+    }
 
     fun recordCreated(details: ProviderProjectDetails) {
         // A list read started before creation must not erase the confirmed resource.
@@ -113,6 +128,7 @@ internal class ProjectDirectory(
     }
 
     fun recordConversation(project: String, value: ProviderConversation) {
+        if (account?.let { allowsConversation(it, value.id) } != true) return
         val entry = chats(project)
         entry.serial++; entry.job?.cancel(); entry.refreshing = false
         if (entry.snapshot.loaded) entry.snapshot = entry.snapshot.copy(items = (listOf(value) + entry.snapshot.items).distinctBy { it.id })

@@ -170,6 +170,12 @@ internal class QueuedPromptSession(
 
     fun pause(chain: QueuedChain) = action(chain) { store.pause(chain, QueuePause.USER) }
 
+    suspend fun conversationDeleted(scope: String, id: String) {
+        if (account == scope) enqueueJob?.join()
+        io { store.pauseConversation(scope, id) }
+        if (account == scope) refresh()
+    }
+
     fun resume(chain: QueuedChain) = action(chain) {
         if (stopping) store.pauseAll(chain.account, chain.workspace)
         store.pause(chain, null)

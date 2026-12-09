@@ -5,6 +5,7 @@ import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
 import app.chud.core.ChatGptDestination
 import app.chud.core.ChatGptLink
@@ -37,7 +38,10 @@ internal data class ReaderSelection(val link: ChatGptLink.Reader, val title: Str
 }
 
 internal class NativeWorkspaceState(private val source: ConversationFeed, private val scope: CoroutineScope, projectCache: ProjectCache? = null) {
-    val projectDirectory = ProjectDirectory(source, scope, projectCache, ::invalidateAccount)
+    private val deletedConversations = mutableStateMapOf<String, Set<String>>()
+    fun conversationDeleted(account: String, id: String) = id in deletedConversations[account].orEmpty()
+    val projectDirectory = ProjectDirectory(source, scope, projectCache,
+        allowsConversation = { account, id -> !conversationDeleted(account, id) }, invalidated = ::invalidateAccount)
     val plugins = PluginCatalog(source, scope, ::invalidateAccount)
     val dot = DotSession(source, scope, ::invalidateAccount)
     val subagents = SubagentSession(source, scope, ::invalidateAccount)
@@ -215,6 +219,29 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     internal suspend fun sharedLinkRemoval(account: String, generation: Long, id: String, workspaceLink: Boolean) =
         inWorkspaceScope(account, generation) { source.sharedLinkRemoval(account, id, workspaceLink) }
 
+    internal suspend fun conversationDeleteOptions(account: String, generation: Long) =
+        inWorkspaceScope(account, generation) { source.conversationDeleteOptions(account) }
+    internal suspend fun deleteConversation(intent: ConversationDeleteIntent, generation: Long, grant: suspend () -> Boolean) =
+        inWorkspaceScope(intent.scope, generation) { check(intent.generation == generation); source.deleteConversation(intent, grant) }
+    internal suspend fun conversationDeletion(account: String, generation: Long, id: String) =
+        inWorkspaceScope(account, generation) { source.conversationDeletion(account, id) }
+
+    fun deleteTarget(item: ProviderConversation): ConversationDeleteTarget? = accountScope?.let { account ->
+        if (item.id == branchDraft?.id || conversationDeleted(account, item.id)) null
+        else ConversationDeleteTarget(account, workspaceGeneration, item.id, item.title)
+    }
+    fun readerDeleteTarget(): ConversationDeleteTarget? = thread?.takeIf { selected?.shared == false && it.id == selected?.id }
+        ?.let { deleteTarget(ProviderConversation(it.id, it.title)) }
+    fun canDelete(target: ConversationDeleteTarget) = target.scope == accountScope && target.generation == workspaceGeneration
+
+    suspend fun applyConversationDeletion(account: String, generation: Long, id: String) = inWorkspaceScope(account, generation) {
+        deletedConversations[account] = deletedConversations[account].orEmpty() + id
+        conversations = conversations.filterNot { it.id == id }
+        if (selected?.id == id && selected?.shared == false) { subagents.close(); clearLocation() }
+        conversationRevision++; archiveRevision++
+        projectDirectory.forgetConversation(account, generation, id)
+    }
+
     suspend fun voiceCatalogue(account: String, generation: Long) =
         inWorkspaceScope(account, generation) { source.voices(account) }
 
@@ -346,7 +373,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     suspend fun searchChats(account: String, generation: Long, query: String, cursor: String?) =
         source.search(account, query, cursor).also {
             if (account != accountScope || generation != workspaceGeneration) throw ProviderReadFailure(409)
-        }
+        }.let { page -> page.copy(items = page.items.filterNot { conversationDeleted(account, it.conversation.id) }) }
 
     fun openSearchMatch(match: ProviderHistoryMatch, account: String, generation: Long) {
         if (accountScope != account || workspaceGeneration != generation) return
@@ -384,7 +411,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
                 projectDirectory.refreshProjects()
                 plugins.bind(result.scope, workspaceGeneration)
             }
-            conversations = (retained + result.items).distinctBy(ProviderConversation::id)
+            conversations = (retained + result.items).distinctBy(ProviderConversation::id).filterNot { conversationDeleted(result.scope, it.id) }
             nextOffset = result.nextOffset
             needsSignIn = false
             accountInvalidated = false
@@ -408,7 +435,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
             if (page.scope != account || account != accountScope || generation != workspaceGeneration) {
                 throw ProviderReadFailure(409)
             }
-        }
+        }.let { page -> page.copy(items = page.items.filterNot { conversationDeleted(account, it.id) }) }
 
     fun openArchived(item: ProviderConversation, account: String, generation: Long) {
         openSettingsReader(ChatGptSettingsPage.ARCHIVED_CHATS, account, generation,
@@ -527,6 +554,9 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     }
 
     private fun show(location: Location) {
+        if (location is Location.Reader && !location.selection.shared && accountScope?.let { conversationDeleted(it, location.selection.id) } == true) {
+            clearLocation(); linkNotice = "This chat was deleted."; return
+        }
         if (location is Location.SettingsReaderOrigin) {
             if (location.behind != null) show(location.behind) else clearLocation()
             showSettings(location.page)
@@ -576,6 +606,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
             }
         }, failed = { discardDeniedThread(it.code) }) { updated ->
             require(updated.id == item.id)
+            if (!item.shared && conversationDeleted(current, item.id)) return@launchRequest
             thread = updated
         }
     }
@@ -712,6 +743,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
         val account = request.scope.conversation.workspace
         val generation = workspaceGeneration
         check(account == accountScope)
+        request.configuration?.conversationId?.let { if (conversationDeleted(account, it)) throw ProviderReadFailure(410) }
         val guarded: suspend (TurnStreamEvent) -> Unit = { event ->
             if (account != accountScope || generation != workspaceGeneration) throw ProviderReadFailure(409)
             observe(event)
@@ -771,8 +803,10 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
 
     suspend fun turnThread(account: String, generation: Long, id: String): ProviderThread {
         if (account != accountScope || generation != workspaceGeneration) throw ProviderReadFailure(409)
+        if (conversationDeleted(account, id)) throw ProviderReadFailure(410)
         return source.thread(id, account).also {
             if (account != accountScope || generation != workspaceGeneration) throw ProviderReadFailure(409)
+            if (conversationDeleted(account, id)) throw ProviderReadFailure(410)
         }
     }
 
@@ -791,7 +825,7 @@ internal class NativeWorkspaceState(private val source: ConversationFeed, privat
     }
 
     fun displayTurn(account: String, generation: Long, updated: ProviderThread, project: String? = null) {
-        if (account != accountScope || generation != workspaceGeneration) return
+        if (account != accountScope || generation != workspaceGeneration || conversationDeleted(account, updated.id)) return
         if (selected?.id == branchDraft?.id && branchDraft != null && updated.id != branchDraft?.id) {
             updated.projectId?.let { projectDirectory.recordConversation(it, ProviderConversation(updated.id, updated.title)) }
             branchDraft = null

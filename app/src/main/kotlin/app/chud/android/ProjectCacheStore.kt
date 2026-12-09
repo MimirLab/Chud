@@ -17,6 +17,7 @@ internal data class CachedProjects(
 internal interface ProjectCache {
     suspend fun load(scope: String): CachedProjects?
     suspend fun save(scope: String, value: CachedProjects)
+    suspend fun invalidate(scope: String) { save(scope, CachedProjects(ProjectSnapshot(), emptyMap())) }
 }
 
 /** Owner-requested list metadata only, encrypted and excluded from backup. Session proof precedes reads. */
@@ -26,6 +27,13 @@ internal class ProjectCacheStore(context: Context, directory: String = "project-
     private fun file(scope: String): AtomicFile {
         require(scope.matches(Regex("[0-9a-f]{64}")))
         return AtomicFile(File(directory, "$scope.bin"))
+    }
+    override suspend fun invalidate(scope: String) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val target = file(scope)
+            target.delete()
+            check(!target.baseFile.exists() && !File(target.baseFile.path + ".bak").exists())
+        }
     }
     override suspend fun load(scope: String): CachedProjects? = access {
         val disk = file(scope)

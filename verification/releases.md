@@ -30,6 +30,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Individual chat deletion — v0.1.76
+
+The [v0.1.76 update](https://github.com/MimirLab/Chud/releases/tag/v0.1.76) adds native Delete in the reader menu, History long-press and archived list. The confirmation offers current-account file cleanup and explicit status checks for uncertainty. Target-scoped cleanup protects unrelated drafts, queued prompts and playback. VersionCode77 uses the existing public signer and permanent Obtainium source. [Implementation and verification](conversation-deletion-0.1.76.md) distinguish controlled native/provider-adapter evidence from pending fresh authenticated and physical-device results.
+
 ## Shared-link management — v0.1.75
 
 The [v0.1.75 update](https://github.com/MimirLab/Chud/releases/tag/v0.1.75) adds native removal of individual shared conversation links from Settings, with audience labels, a confirmation, loaded-page refresh and recovery for uncertain removals. The user guide and README include new synthetic screenshots. The same release signing identity and version-independent Obtainium source carry this update. [Implementation and verification](shared-link-removal-0.1.75.md) distinguish native/protocol fixtures from future fresh account and physical-device qualification.

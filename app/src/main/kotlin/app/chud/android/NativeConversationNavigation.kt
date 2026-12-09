@@ -3,6 +3,7 @@ package app.chud.android
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -300,6 +301,7 @@ internal fun ConversationHistoryDrawer(
     openHome: () -> Unit,
     openSettings: () -> Unit,
     openDot: (() -> Unit)? = null,
+    requestDelete: ((ProviderConversation) -> Unit)? = null,
     refresh: () -> Unit,
 ) {
     val account = workspace.accountScope
@@ -399,7 +401,8 @@ internal fun ConversationHistoryDrawer(
                         }
                         items(projectChats?.snapshot?.items.orEmpty(), key = { "project-chat-${candidate.id}-${it.id}" }) { chat ->
                             Box(Modifier.padding(start = 24.dp)) {
-                                ConversationLink(chat, workspace.selected?.id == chat.id) { openProjectChat(candidate, chat) }
+                                ConversationLink(chat, workspace.selected?.id == chat.id,
+                                    onLongClick = requestDelete?.let { { it(chat) } }) { openProjectChat(candidate, chat) }
                             }
                         }
                         if (projectChats?.snapshot?.nextCursor != null) item {
@@ -423,7 +426,8 @@ internal fun ConversationHistoryDrawer(
                     }
                 }
                 items(workspace.conversations, key = { it.id }) { conversation ->
-                    ConversationLink(conversation, workspace.selected?.id == conversation.id, onClick = { open(conversation) })
+                    ConversationLink(conversation, workspace.selected?.id == conversation.id,
+                        onLongClick = requestDelete?.let { { it(conversation) } }, onClick = { open(conversation) })
                 }
                 if (workspace.nextOffset != null) {
                     item { TextButton(onClick = workspace::loadMore, enabled = !workspace.loading) { Text("Load more") } }
@@ -455,6 +459,7 @@ internal fun ConversationLink(
     selected: Boolean = false,
     trailingArrow: Boolean = false,
     supportingContent: (@Composable ColumnScope.() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val shape = MekCutShape(8.dp)
@@ -462,7 +467,8 @@ internal fun ConversationLink(
     Row(
         Modifier.fillMaxWidth().padding(vertical=3.dp).clip(shape).background(fill)
             .then(if(trailingArrow)Modifier.mekPlate(active=selected,role=MekPlateRole.INSET,cut=8.dp)else Modifier).testTag("native_conversation_row")
-            .semantics { this.selected = selected }.clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }.combinedClickable(role = Role.Button, onClick = onClick,
+                onLongClick = onLongClick, onLongClickLabel = if (onLongClick != null) "Delete chat" else null)
             .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

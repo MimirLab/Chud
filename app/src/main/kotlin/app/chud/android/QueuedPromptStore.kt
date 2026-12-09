@@ -144,6 +144,18 @@ internal class QueuedPromptStore(private val context: Context, private val datab
         update("queue_chain", ContentValues().apply { put("pause", QueuePause.USER.name) }, "account=? AND workspace=?", arrayOf(account, workspace))
     } }
 
+    fun pauseConversation(account: String, conversation: String) = journal { j -> j.writableDatabase.transaction {
+        val chains = headers(this, account, account).filter { item ->
+            item.targetConversation == conversation || when (val dependency = item.chain.dependency) {
+                is QueueDependency.Remote -> dependency.anchor.conversation == conversation
+                is QueueDependency.Local -> dependency.scope.conversation.conversation == conversation ||
+                    j.remoteConversation(dependency.scope, dependency.operation) == conversation
+            }
+        }.map { it.chain.id }.distinct()
+        for (chain in chains) update("queue_chain", ContentValues().apply { put("pause", QueuePause.CONTEXT.name) },
+            "account=? AND workspace=? AND chain_id=?", arrayOf(account, account, chain))
+    } }
+
     fun cancel(account: String, workspace: String, id: String): Boolean = journal { j -> j.writableDatabase.transaction {
         val value = item(this, account, workspace, id)
         if (value.phase != QueuedPhase.QUEUED) return@transaction false

@@ -71,6 +71,30 @@ class RegenerationSessionTest {
             File(context.noBackupFilesDir,"$name.composer").deleteRecursively()
         }
     }
+    @Test fun deletingAnEarlierCompletedChatCannotCancelAnotherChatsRetryPreparation()=run{name->
+        val other="00000000-0000-4000-8000-000000000080"
+        val entered=CompletableDeferred<Unit>();val release=CompletableDeferred<Unit>()
+        var hold=false;var cancelled=false
+        val feed=object:Feed(){
+            override suspend fun thread(id:String,scope:String):ProviderThread {
+                if(id==other&&hold){entered.complete(Unit);try{release.await()}catch(error:CancellationException){cancelled=true;throw error}}
+                return super.thread(id,scope)
+            }
+            override suspend fun regenerate(request:TurnRequest,observe:suspend(TurnStreamEvent)->Unit):TurnStreamEnd {
+                if(request.configuration?.conversationId!=other)return super.regenerate(request,observe)
+                starts++;observe(TurnStreamEvent.Ready);writes++;this.request=request;observe(TurnStreamEvent.Dispatched)
+                saved=true;observe(TurnStreamEvent.Message(other,event(final)));return TurnStreamEnd(true,"done")
+            }
+        }
+        val(workspace,session,target)=open(feed,name)
+        session.retry(target,null);until{!session.busy};assertNotNull(session.completed)
+        feed.saved=false;workspace.open(ProviderConversation(other,"Another synthetic chat"));until{workspace.thread?.id==other}
+        session.view(other,reply);val next=requireNotNull(workspace.thread?.regenerationTarget(reply));hold=true
+        session.retry(next,null);entered.await();session.conversationDeleted(feed.account,id)
+        assertFalse("Deleting the earlier chat must not cancel another chat's preparation",cancelled)
+        hold=false;release.complete(Unit);until{!session.busy}
+        assertEquals(2,feed.writes);assertEquals(other,session.completed?.request?.configuration?.conversationId)
+    }
     @Test fun aSourceChangedAtReadyNeverClaimsOrDispatches()=run{name->
         val feed=object:Feed(){override suspend fun regenerate(request:TurnRequest,observe:suspend(TurnStreamEvent)->Unit):TurnStreamEnd{changed=true;return super.regenerate(request,observe)}}
         val(workspace,session,target)=open(feed,name);session.retry(target,null);until{!session.busy}

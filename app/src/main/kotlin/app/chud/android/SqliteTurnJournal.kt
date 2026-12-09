@@ -135,6 +135,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
 
     override fun claim(scope: TurnScope, operationId: String): TurnRequest? = writableDatabase.transaction {
         requireActive(scope)
+        if (rawQuery("SELECT finished FROM pending_turn WHERE $turnWhere", scope.args() + operationId).use { it.moveToFirst() && it.getInt(0) == 1 }) return@transaction null
         val pending = requestedTurn(scope, operationId)
         if (pending.state != TurnState.READY) return@transaction null
         if (!allowsQueuedClaim(pending.request)) return@transaction null
@@ -258,6 +259,12 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
             requireActive(scope)
             check(update("pending_turn", ContentValues().apply { put("finished", 1) }, turnWhere, scope.args() + operationId) == 1)
         }
+    }
+
+    /** Retire local work without falsifying its delivery state or erasing an uncertain receipt. */
+    fun retireConversation(account: String, conversation: String) = writableDatabase.transaction {
+        update("pending_turn", ContentValues().apply { put("finished", 1) },
+            "account=? AND workspace=? AND (conversation=? OR remote_conversation=?)", arrayOf(account, account, conversation, conversation))
     }
 
     fun verifyInputParent(scope: TurnScope, operationId: String, parent: String): PendingTurn = writableDatabase.transaction {

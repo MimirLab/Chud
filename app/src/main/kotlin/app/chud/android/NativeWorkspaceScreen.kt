@@ -143,6 +143,19 @@ internal fun NativeWorkspaceScreen(
             queue.ready && !queue.processing && !turns.occupied && !steering.occupied && !following.active
         } }
     LaunchedEffect(account, generation) { regenerations.bind(account, generation) }
+    val deletions = remember(workspace, turns, steering, queue, regenerations, audio, turnDatabase) {
+        ConversationDeleteSession(workspace, scope, ConversationDeleteJournal(context,
+            if (turnDatabase == "turn-outbox.db") "conversation-deletions" else "$turnDatabase.deletions")) { owner, sessionGeneration, id ->
+            workspace.applyConversationDeletion(owner, sessionGeneration, id)
+            turns.conversationDeleted(owner, id)
+            steering.conversationDeleted(owner, id)
+            regenerations.conversationDeleted(owner, id)
+            queue.conversationDeleted(owner, id)
+            audio?.conversationDeleted(owner, id)
+        }
+    }
+    LaunchedEffect(account, generation) { deletions.bind(account, generation) }
+    DisposableEffect(deletions) { onDispose(deletions::dispose) }
     val projectCreation = remember(workspace, turnDatabase) { NewProjectSession(workspace, scope,
         ProjectCreateJournal(context, if (turnDatabase == "turn-outbox.db") "project-actions" else "$turnDatabase.projects")) }
     LaunchedEffect(account, generation) { projectCreation.bind(account, generation) }
@@ -275,7 +288,7 @@ internal fun NativeWorkspaceScreen(
         val dictation = rememberComposerDictation(
             workspace, entry.address, generation, field,
             visible = !drawer.isOpen && workspace.settingsPage == null && !workspace.connectionOpen && !workspace.dot.isOpen && workspace.subagents.target == null &&
-                renameTarget == null && archiveTarget == null && !linkEntryOpen,
+                renameTarget == null && archiveTarget == null && !deletions.dialog && !linkEntryOpen,
             enabled = editable && entry.loaded && !entry.busy,
             showError = { entry.error = it },
         )
@@ -363,6 +376,7 @@ internal fun NativeWorkspaceScreen(
                     workspace.showSettings(ChatGptSettingsPage.INDEX)
                 },
                 openDot = account?.let { { closeHistory(); keyboard?.hide(); workspace.subagents.close(); workspace.dot.open(it, generation) } },
+                requestDelete = { item -> workspace.deleteTarget(item)?.let { closeHistory(); deletions.open(it) } },
                 refresh = {
                     closeHistory()
                     workspace.refresh()
@@ -378,6 +392,7 @@ internal fun NativeWorkspaceScreen(
                 NativeQueuedPrompts(queue, account, generation)
                 ProjectSourceStatus(projectSources)
                 ReplyShareStatus(shares)
+                if (account != null) ConversationDeleteStatus(deletions)
                 if (turns.pending?.request?.takeIf { it.configuration?.branchTarget != null }?.scope?.conversation?.conversation != branches.draft?.id || branches.draft == null) BranchStatus(branches)
                 val pendingHome = turns.pending?.takeIf { turns.address?.conversation == null && turns.visible() }
                 val thread = workspace.thread ?: pendingHome?.let {
@@ -410,6 +425,7 @@ internal fun NativeWorkspaceScreen(
                                 keyboard?.hide()
                                 archiveTarget = workspace.archiveTarget(thread.id)
                             },
+                            requestDelete = workspace.readerDeleteTarget()?.let { target -> { keyboard?.hide(); deletions.open(target) } },
                             loading = workspace.loading,
                             error = workspace.error,
                             reload = workspace::reloadThread,
@@ -542,7 +558,9 @@ internal fun NativeWorkspaceScreen(
     }
     if (workspace.connectionOpen) NativeConnectionDialog(workspace, workspace::closeConnection, signIn)
     ReplyShareDialog(shares, shareLink) { workspace.followLink(it, openExternal) }
-    workspace.settingsPage?.let { page -> NativeSettingsDialog(workspace, page, appearanceSettings, signIn, openLink = { linkEntryOpen = true }) }
+    workspace.settingsPage?.let { page -> NativeSettingsDialog(workspace, page, appearanceSettings, signIn, openLink = { linkEntryOpen = true },
+        requestDelete = deletions::open) }
+    ConversationDeleteDialog(deletions)
     if (workspace.dot.isOpen) NativeDotWorkspace(workspace) { workspace.followLink(it, openExternal) }
     if (fileSelectionExpired) AlertDialog(
         onDismissRequest = { fileSelectionExpired = false },
@@ -762,6 +780,7 @@ private fun ColumnScope.NativeThreadScreen(
     loadReplyModels: suspend () -> List<ProviderModel>,
     requestRename: () -> Unit,
     requestArchive: () -> Unit,
+    requestDelete: (() -> Unit)?,
     loading: Boolean,
     error: String?,
     reload: () -> Unit,
@@ -1029,6 +1048,9 @@ private fun ColumnScope.NativeThreadScreen(
                         requestArchive()
                     },
                 )
+                if (!shared && branchDraft == null && requestDelete != null) DropdownMenuItem(text = { Text("Delete chat", color = MaterialTheme.colorScheme.error) }, enabled = !loading, onClick = {
+                    toolsOpen = false; requestDelete()
+                })
                 DropdownMenuItem(text = { Text("Find in conversation") }, onClick = { toolsOpen = false; findOpen = true })
                 for (forward in listOf(false, true)) {
                     val next = if (forward) {

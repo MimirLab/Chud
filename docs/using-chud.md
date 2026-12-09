@@ -103,3 +103,11 @@ bash scripts/staged-gradle.sh :core:test :app:assembleDebug :app:assembleDebugAn
 ```
 
 Use the selected synthetic instrumentation classes/methods in the [emulator runbook](../verification/emulator.md) on Android14 or newer. Do not run unfiltered historical/live producer tests against the retained owner profile. The helper preserves the staged SDK/cache/debug-signing identity; a signature mismatch is not permission to uninstall or clear data. The [operation ledger](../verification/operations.csv), [requirements ledger](../verification/requirements.csv) and [probe results](../verification/probe-results.md) distinguish local fixtures, authenticated operations and remaining work.
+
+## Delete a chat
+
+In a conversation, open **Reading tools → Delete chat**. You can also hold a chat in History, including an expanded project, or select **Delete** under **Settings → Archived chats**. Review the confirmation before selecting **Delete chat**. This removes the conversation from the connected ChatGPT account and cannot be undone.
+
+When your account offers associated file cleanup, the confirmation includes a checkbox. Clear it to keep uploaded/generated files. Files from other chats that you added through Library or a Space remain separate. OpenAI controls server retention and Trash; see its [deletion guidance](https://help.openai.com/en/articles/8809935-deleting-and-archiving-chats-in-chatgpt).
+
+If the result is uncertain, use **Review deletion → Check status**. Chud never repeats the deletion automatically. A still-present result permits another explicit confirmation; an unrelated missing/access error does not prove deletion. A confirmed deletion can also need local cleanup after an interrupted app session. Queued prompts for that chat pause and its Read Aloud playback/queue entries stop; unrelated drafts and playback remain available. This account action is separate from erasing every historical local file or operation receipt.

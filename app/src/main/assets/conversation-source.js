@@ -1047,7 +1047,7 @@
         if (writing && (data.record.is_paused || data.room.type !== "DM" || data.room.app_source !== "chatgpt:messaging" || data.room.aeon_id !== target.dot)) throw {code: 403};
         return data;
     };
-    const dotProviderRuntime = async session => {
+    const providerRuntime = async session => {
         const runtimePath = () => [...document.querySelectorAll("link[href]")].map(link => link.getAttribute("href"))
             .concat(typeof performance === "undefined" ? [] : performance.getEntriesByType("resource").map(entry => entry.name))
             .find(value => {try {const url = new URL(value, origin); return url.origin === origin && !url.search && !url.hash &&
@@ -1086,12 +1086,71 @@
         const Request = runtime("Kwur").Request;
         // The observed browser path obtains integrity through the provider's own helper.
         if (runtime("Kwur").e()) throw {code: 415};
-        return {runtime, Request, sender, assertCurrent};
+        return {runtime, Request, sender, scope, assertCurrent};
+    };
+    const conversationDeleteOptions = async session => {
+        if (!request.scope) throw {code: -1};
+        const client = await providerRuntime(session);
+        const available = client.scope.get(client.runtime("OMIV").e, client.runtime("xT9G").a);
+        client.assertCurrent();
+        if (typeof available !== "boolean") throw {code: 415};
+        return {delete_files_available: available};
+    };
+    const deleteConversation = async (port, session) => {
+        const intent = request.intent;
+        if (!request.scope || intent?.scope !== session.scope || !uuid.test(request.operation) || intent.operation !== request.operation ||
+            !uuid.test(intent.id) || typeof intent.deleteFiles !== "boolean") throw {code: -1};
+        const client = await providerRuntime(session);
+        const check = () => {
+            client.assertCurrent();
+            if (intent.deleteFiles && client.scope.get(client.runtime("OMIV").e, client.runtime("xT9G").a) !== true) throw {code: 412};
+        };
+        check();
+        await actionPermission(port, session);
+        let dispatched = false;
+        try {
+            check();
+            dispatched = true;
+            await client.Request.safeDelete("/conversation/id/{conversation_id}", {
+                expectedIdentity: {accountId: session.workspace, userId: session.userId}, assertRequestCurrent: check,
+                parameters: {path: {conversation_id: intent.id}, ...(intent.deleteFiles ?
+                    {query: {delete_generated_artifacts: true, delete_uploaded_artifacts: true}} : {})},
+                retry: false, signal: AbortSignal.timeout(25000), isExpectedError: client.runtime("AOHi").k,
+            });
+            client.assertCurrent();
+            return {id: intent.id, outcome: "deleted", dispatched};
+        } catch (failure) {
+            client.assertCurrent();
+            if (dispatched && client.runtime("AOHi").k(failure)) return {id: intent.id, outcome: "deleted", dispatched};
+            const rejected = failure instanceof client.runtime("GDNt").a && failure.errorKind !== "network" &&
+                [400,401,403,404,412,422,429].includes(failure.status);
+            return {id: intent.id, outcome: !dispatched || rejected ? "refused" : "unknown", dispatched};
+        }
+    };
+    const conversationDeletion = async session => {
+        if (!request.scope || !uuid.test(request.id)) throw {code: -1};
+        const client = await providerRuntime(session);
+        try {
+            const graph = await client.Request.safeGet("/conversation/{conversation_id}", {
+                expectedIdentity: {accountId: session.workspace, userId: session.userId}, assertRequestCurrent: client.assertCurrent,
+                parameters: {path: {conversation_id: request.id}}, retry: false, signal: AbortSignal.timeout(25000),
+                isExpectedError: client.runtime("AOHi").k,
+            });
+            client.assertCurrent();
+            if (!graph || graph.conversation_id == null && graph.id == null ||
+                graph.conversation_id != null && graph.conversation_id !== request.id || graph.id != null && graph.id !== request.id) throw {code: -2};
+            return {id: request.id, state: "present"};
+        } catch (failure) {
+            client.assertCurrent();
+            if (client.runtime("AOHi").k(failure)) return {id: request.id, state: "deleted"};
+            // A generic missing/denied graph does not prove deletion or file cleanup.
+            throw {code: Number.isInteger(failure?.status) ? failure.status : Number.isInteger(failure?.code) ? failure.code : 0};
+        }
     };
     const sendDotMessage = async (port, session) => {
         if (!uuid.test(request.operation) || typeof request.text !== "string" || !request.text.trim() || request.text.length > 512 * 1024) throw {code: -1};
         await dotMessageSource(session, request.target, undefined, true);
-        const client = await dotProviderRuntime(session);
+        const client = await providerRuntime(session);
         if (client.sender !== request.target.owner) throw {code: 403};
         const integrity = await client.runtime("T5JX").a("calpico_send_message", {timeoutMs: 5000});
         client.assertCurrent();
@@ -1458,6 +1517,9 @@
                 sendPacket(port, session.scope, {profile, record, room, page});
                 return;
             }
+            if (request.kind === "conversationDeleteOptions") { sendPacket(port, session.scope, await conversationDeleteOptions(session)); return; }
+            if (request.kind === "deleteConversation") { sendPacket(port, session.scope, await deleteConversation(port, session)); return; }
+            if (request.kind === "conversationDeletion") { sendPacket(port, session.scope, await conversationDeletion(session)); return; }
             if (request.kind === "sendDotMessage") { sendPacket(port, session.scope, await sendDotMessage(port, session)); return; }
             if (request.kind === "dotDelivery") { sendPacket(port, session.scope, await readDotDelivery(session, signal)); return; }
             if (request.kind === "ownedShareIds" && request.scope && ["REPLY", "CONVERSATION"].includes(request.shareKind)) {

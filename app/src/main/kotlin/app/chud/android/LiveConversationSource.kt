@@ -68,6 +68,8 @@ import app.chud.core.provider.shareAudience
 import app.chud.core.provider.ownedShareIds
 import app.chud.core.provider.sharedLinks
 import app.chud.core.provider.sharedLinkRemoval
+import app.chud.core.provider.conversationDeleteFilesAvailable
+import app.chud.core.provider.conversationDeleted
 import app.chud.core.provider.thread
 import app.chud.core.provider.streamStatus
 import app.chud.core.provider.titleUpdate
@@ -119,6 +121,9 @@ internal interface ConversationFeed {
     suspend fun thread(id: String, scope: String): ProviderThread
     suspend fun renameThread(id: String, scope: String, previous: String?, title: String): ProviderTitleUpdate
     suspend fun setArchived(id: String, scope: String, archived: Boolean): ProviderArchiveUpdate
+    suspend fun conversationDeleteOptions(scope: String): Boolean = throw ProviderReadFailure(-3)
+    suspend fun deleteConversation(intent: ConversationDeleteIntent, grant: suspend () -> Boolean): ConversationDeleteOutcome = throw ProviderReadFailure(-3)
+    suspend fun conversationDeletion(scope: String, id: String): ConversationDeletionState = throw ProviderReadFailure(-3)
     suspend fun models(scope: String): List<ProviderModel>
     suspend fun modelCatalogue(scope: String): ModelCatalogue = ModelCatalogue(models(scope))
     suspend fun cachedModelCatalogue(scope: String): ModelCatalogue? = null
@@ -216,6 +221,8 @@ internal class LiveConversationSource(private val context: Context, private val 
     private var changeTransport: LiveTurnTransport? = null
     private var regenerationTransport: LiveTurnTransport? = null
     private var replyShareTransport: LiveConversationSource? = null
+    private var conversationDeletionTransport: LiveConversationSource? = null
+    private val conversationDeletionLock = Mutex()
     private var dotMessageTransport: LiveConversationSource? = null
     private val document get() = if (runtimeBacked) "https://chatgpt.com/" else DOCUMENT
     override val followsConversations = true
@@ -316,6 +323,35 @@ internal class LiveConversationSource(private val context: Context, private val 
         val request = JSONObject().put("kind", "archiveConversation").put("id", id).put("archived", archived)
         val packet = read(request, scope)
         return withContext(Dispatchers.Default) { packet.archiveUpdate(id, archived) }
+    }
+
+    override suspend fun conversationDeleteOptions(scope: String): Boolean = deletionRuntime { transport ->
+        val packet = transport.read(JSONObject().put("kind", "conversationDeleteOptions"), scope)
+        packet.conversationDeleteFilesAvailable()
+    }
+
+    override suspend fun deleteConversation(intent: ConversationDeleteIntent, grant: suspend () -> Boolean): ConversationDeleteOutcome = deletionRuntime { transport ->
+        val value = transport.permittedAction(JSONObject().put("kind", "deleteConversation").put("operation", intent.operation)
+            .put("intent", intent.json()), intent.scope, intent.operation, grant)
+        require(value.getString("id") == intent.id)
+        ConversationDeleteOutcome.valueOf(value.getString("outcome").uppercase()).also {
+            require(it == ConversationDeleteOutcome.REFUSED || value.getBoolean("dispatched"))
+        }
+    }
+
+    override suspend fun conversationDeletion(scope: String, id: String): ConversationDeletionState = deletionRuntime { transport ->
+        if (transport.read(JSONObject().put("kind", "conversationDeletion").put("id", id), scope).conversationDeleted(id))
+            ConversationDeletionState.DELETED else ConversationDeletionState.PRESENT
+    }
+
+    private suspend fun <T> deletionRuntime(block: suspend (LiveConversationSource) -> T): T = conversationDeletionLock.withLock {
+        check(!runtimeBacked && !closed)
+        val transport = withContext(Dispatchers.Main.immediate) { LiveConversationSource(context, runtimeBacked = true) }
+        conversationDeletionTransport = transport
+        try { block(transport) }
+        finally { withContext(NonCancellable + Dispatchers.Main.immediate) {
+            transport.close(); if (conversationDeletionTransport === transport) conversationDeletionTransport = null
+        } }
     }
 
     override suspend fun models(scope: String): List<ProviderModel> = modelCatalogue(scope).models
@@ -954,6 +990,8 @@ internal class LiveConversationSource(private val context: Context, private val 
         dotMessageTransport = null
         replyShareTransport?.close()
         replyShareTransport = null
+        conversationDeletionTransport?.close()
+        conversationDeletionTransport = null
         regenerationTransport?.close()
         regenerationTransport = null
         turnTransport?.close()

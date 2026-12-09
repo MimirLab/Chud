@@ -725,6 +725,22 @@ internal class NativeTurnSession(
         workspace.stopTurn()
     }
 
+    suspend fun conversationDeleted(account: String, id: String) {
+        val matches = this.account == account && (remoteConversation == id || address?.conversation == id ||
+            listOfNotNull(pending?.request, completed?.request).any { it.scope.conversation.conversation == id || it.configuration?.conversationId == id }
+        )
+        if (matches) {
+            val sessionGeneration = generation
+            job?.cancelAndJoin(); snapshotJob?.cancelAndJoin()
+            if (this.account != account || generation != sessionGeneration) { storage { it.retireConversation(account, id) }; return }
+            pending = null; completed = null; completedMessageId = null; remoteConversation = null; address = null
+            messages = emptyList(); activity = emptyList(); activityRows = emptyList(); activityTiming = emptyMap(); activitySuppression = emptySet()
+            activityClock = ActivityClock(); running = false; transmitting = false; stopping = false; error = null
+            controls = null; field = null; queuedOwner = null
+        }
+        storage { it.retireConversation(account, id) }
+    }
+
     fun openResponse() {
         remoteConversation?.let { workspace.followLink("https://chatgpt.com/c/$it") }
     }

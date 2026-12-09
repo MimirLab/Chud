@@ -199,5 +199,26 @@ class ReadAloudAuthorizationTest {
         } finally { capture.close() }
     }
 
+    @Test fun deletingAQueuedChatKeepsUnrelatedPlaybackAndRejectsLaterPlay() = runBlocking<Unit> {
+        retain()
+        val removed = item.copy(target = item.target.copy(conversation = "synthetic-deleted-thread"))
+        withContext(Dispatchers.Main) {
+            store.update(identity) { listOf(item, removed) }
+            val audio = ReadAloudPlayback(context, store, verifyReply = { ConversationPrivacy.Ordinary }) { _, _ -> error("Retained fixture must not synthesize") }
+            try {
+                audio.restrictTo(identity); await { audio.queue.size == 2 }; audio.play(item)
+                await { audio.captureState == AudioCaptureState.COMPLETE }
+                audio.conversationDeleted(identity, removed.target.conversation)
+                assertTrue(audio.current?.sameReply(item) == true)
+                assertEquals(listOf(item.target.conversation), store.load(identity).entries.map { it.target.conversation })
+                audio.play(removed); audio.enqueue(removed); delay(50)
+                assertTrue(audio.current?.sameReply(item) == true); assertTrue(audio.queue.none { it.target.conversation == removed.target.conversation })
+                audio.conversationDeleted(identity, item.target.conversation)
+                assertNull(audio.current); assertNull(audio.sessionPlayer().currentMediaItem); assertTrue(audio.queue.isEmpty())
+                audio.play(item); delay(50); assertNull(audio.current)
+            } finally { audio.close() }
+        }
+    }
+
     private suspend fun await(condition: () -> Boolean) = withTimeout(8_000) { while (!condition()) delay(20) }
 }
