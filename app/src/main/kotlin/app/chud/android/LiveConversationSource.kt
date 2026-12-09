@@ -138,6 +138,7 @@ internal interface ConversationFeed {
     suspend fun conversationDeleteOptions(scope: String): Boolean = throw ProviderReadFailure(-3)
     suspend fun deleteConversation(intent: ConversationDeleteIntent, grant: suspend () -> Boolean): ConversationDeleteOutcome = throw ProviderReadFailure(-3)
     suspend fun conversationDeletion(scope: String, id: String): ConversationDeletionState = throw ProviderReadFailure(-3)
+    suspend fun saveTemporaryChat(intent: TemporaryChatSaveIntent, grant: suspend () -> Boolean): TemporaryChatSaveResult = throw ProviderReadFailure(-3)
     suspend fun models(scope: String): List<ProviderModel>
     suspend fun modelCatalogue(scope: String): ModelCatalogue = ModelCatalogue(models(scope))
     suspend fun cachedModelCatalogue(scope: String): ModelCatalogue? = null
@@ -256,8 +257,8 @@ internal class LiveConversationSource(private val context: Context, private val 
     private var changeTransport: LiveTurnTransport? = null
     private var regenerationTransport: LiveTurnTransport? = null
     private var replyShareTransport: LiveConversationSource? = null
-    private var conversationDeletionTransport: LiveConversationSource? = null
-    private val conversationDeletionLock = Mutex()
+    private var conversationActionTransport: LiveConversationSource? = null
+    private val conversationActionLock = Mutex()
     private var documentReadTransport: LiveConversationSource? = null
     private val documentReadLock = Mutex()
     private var writingSaveTransport: LiveConversationSource? = null
@@ -366,12 +367,12 @@ internal class LiveConversationSource(private val context: Context, private val 
         return withContext(Dispatchers.Default) { packet.archiveUpdate(id, archived) }
     }
 
-    override suspend fun conversationDeleteOptions(scope: String): Boolean = deletionRuntime { transport ->
+    override suspend fun conversationDeleteOptions(scope: String): Boolean = conversationActionRuntime { transport ->
         val packet = transport.read(JSONObject().put("kind", "conversationDeleteOptions"), scope)
         packet.conversationDeleteFilesAvailable()
     }
 
-    override suspend fun deleteConversation(intent: ConversationDeleteIntent, grant: suspend () -> Boolean): ConversationDeleteOutcome = deletionRuntime { transport ->
+    override suspend fun deleteConversation(intent: ConversationDeleteIntent, grant: suspend () -> Boolean): ConversationDeleteOutcome = conversationActionRuntime { transport ->
         val value = transport.permittedAction(JSONObject().put("kind", "deleteConversation").put("operation", intent.operation)
             .put("intent", intent.json()), intent.scope, intent.operation, grant)
         require(value.getString("id") == intent.id)
@@ -380,18 +381,28 @@ internal class LiveConversationSource(private val context: Context, private val 
         }
     }
 
-    override suspend fun conversationDeletion(scope: String, id: String): ConversationDeletionState = deletionRuntime { transport ->
+    override suspend fun conversationDeletion(scope: String, id: String): ConversationDeletionState = conversationActionRuntime { transport ->
         if (transport.read(JSONObject().put("kind", "conversationDeletion").put("id", id), scope).conversationDeleted(id))
             ConversationDeletionState.DELETED else ConversationDeletionState.PRESENT
     }
 
-    private suspend fun <T> deletionRuntime(block: suspend (LiveConversationSource) -> T): T = conversationDeletionLock.withLock {
+    override suspend fun saveTemporaryChat(intent: TemporaryChatSaveIntent, grant: suspend () -> Boolean): TemporaryChatSaveResult = conversationActionRuntime { transport ->
+        val value = transport.permittedAction(JSONObject().put("kind", "saveTemporaryChat").put("operation", intent.operation)
+            .put("intent", intent.json()), intent.scope, intent.operation, grant)
+        val id = value.optString("conversation").takeUnless { value.isNull("conversation") }
+        val refused = value.getBoolean("refused")
+        require(id == null || !refused && value.getBoolean("dispatched"))
+        if (id != null) require(id.matches(Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", RegexOption.IGNORE_CASE)))
+        TemporaryChatSaveResult(id, refused)
+    }
+
+    private suspend fun <T> conversationActionRuntime(block: suspend (LiveConversationSource) -> T): T = conversationActionLock.withLock {
         check(!runtimeBacked && !closed)
         val transport = withContext(Dispatchers.Main.immediate) { LiveConversationSource(context, runtimeBacked = true) }
-        conversationDeletionTransport = transport
+        conversationActionTransport = transport
         try { block(transport) }
         finally { withContext(NonCancellable + Dispatchers.Main.immediate) {
-            transport.close(); if (conversationDeletionTransport === transport) conversationDeletionTransport = null
+            transport.close(); if (conversationActionTransport === transport) conversationActionTransport = null
         } }
     }
 
@@ -1178,8 +1189,8 @@ internal class LiveConversationSource(private val context: Context, private val 
         dotMessageTransport = null
         replyShareTransport?.close()
         replyShareTransport = null
-        conversationDeletionTransport?.close()
-        conversationDeletionTransport = null
+        conversationActionTransport?.close()
+        conversationActionTransport = null
         regenerationTransport?.close()
         regenerationTransport = null
         turnTransport?.close()

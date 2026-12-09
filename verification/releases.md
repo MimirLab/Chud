@@ -42,6 +42,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Native Save temporary chat — v0.1.81
+
+VersionCode82 adds native Save for an open temporary chat's selected branch, with a regular-history explanation, checkpointed returned identity, independent confirmation and native Open saved chat. Unknown results never automatically repeat Save. One guarded owned text-only different-ID conversion is independently verified; new Temporary Chat creation, upload/privacy policies and broader variants remain open. README/guide include a reviewed synthetic dialog. The original signer and permanent Obtainium source remain. [Release evidence](temporary-save-0.1.81.md) records exact controlled/live/package scope and remaining work.
+
 ## Readable request delivery and temporary follow-ups — v0.1.80
 
 VersionCode81 adds native Request details with readable prompt, model/effort, filenames, delivery verification and useful elapsed milestones. Received text replaces raw payload/ID inspection while required source and uncertain-operation records remain internal. Existing temporary follow-ups carry the first-party history flag and recheck the exact temporary source before dispatch. This is not a complete new Temporary Chat feature. The original signer and permanent Obtainium source remain. [Release evidence and remaining qualifications](request-delivery-0.1.80.md) separate controlled tests from authenticated temporary and phone results.

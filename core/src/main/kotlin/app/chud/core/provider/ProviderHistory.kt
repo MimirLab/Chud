@@ -354,6 +354,21 @@ data class ProviderThread(
         return fingerprintPrefix(path.filterNot { it.isHidden })
     }
 
+    fun temporarySaveTarget(head: String? = selectedHead): app.chud.core.TemporaryChatSaveTarget? {
+        if (sharedSnapshot || sharedPost != null || privacy.temporary != true || archived == true || head == null) return null
+        return branchPrefix(head)?.let { app.chud.core.TemporaryChatSaveTarget(id, head, it) }
+    }
+
+    /** Only a returned save identity can select this destination; equal content cannot discover a chat. */
+    fun confirmsTemporarySave(target: app.chud.core.TemporaryChatSaveTarget): String? {
+        if (sharedSnapshot || sharedPost != null || privacy.temporary != false || archived == true) return null
+        if (branchPrefix(target.head) == target.prefix) return target.head
+        val (path, complete) = traceAncestry(graph, selectedHead)
+        if (!complete) return null
+        val copied = path.filterNot { it.isHidden }.take(target.prefix.visibleCount)
+        return copied.lastOrNull()?.id?.takeIf { fingerprintPrefix(copied) == target.prefix }
+    }
+
     fun confirmsBranch(target: app.chud.core.BranchTarget, receipt: app.chud.core.BranchReceipt): String? {
         if (id != receipt.conversation || id == target.reply.conversation || projectId != target.reply.project) return null
         receipt.head?.let { return it.takeIf { branchPrefix(it) == target.prefix } }

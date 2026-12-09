@@ -1534,6 +1534,60 @@
         if (runtime("Kwur").e()) throw {code: 415};
         return {runtime, Request, sender, scope, assertCurrent};
     };
+    const saveTemporaryChat = async (port, session) => {
+        const intent = request.intent, target = intent?.target;
+        if (!request.scope || intent?.scope !== session.scope || !uuid.test(request.operation) || intent.operation !== request.operation ||
+            !target || !uuid.test(target.conversation) || typeof target.head !== "string" || !target.head || target.head.length > 256 ||
+            !/^[a-f0-9]{64}$/.test(target.prefix) || !Number.isSafeInteger(target.count) || target.count < 1) throw {code: -1};
+        const client = await providerRuntime(session);
+        const options = {expectedIdentity: {accountId: session.workspace, userId: session.userId}, assertRequestCurrent: client.assertCurrent,
+            parameters: {path: {conversation_id: target.conversation}}, retry: false};
+        const snapshot = async () => {
+            client.assertCurrent();
+            const graph = await client.Request.safeGet("/conversation/{conversation_id}", {...options, signal: AbortSignal.timeout(25000)});
+            client.assertCurrent();
+            if (!graph || graph.conversation_id != null && graph.conversation_id !== target.conversation ||
+                graph.id != null && graph.id !== target.conversation || (graph.conversation_id ?? graph.id) !== target.conversation ||
+                graph.is_temporary_chat !== true || graph.is_archived === true || !graph.mapping) throw {code: 412};
+            let cursor = target.head, digest = "temporary-save-v1", total = 0;
+            const seen = new Set();
+            while (cursor != null) {
+                if (typeof cursor !== "string" || seen.has(cursor) || seen.size >= 10000) throw {code: 412};
+                seen.add(cursor);
+                const node = graph.mapping[cursor];
+                if (!node || node.id != null && node.id !== cursor) throw {code: 412};
+                const text = JSON.stringify([cursor, node.parent ?? null, node.message ?? null], (_, value) =>
+                    value && !Array.isArray(value) && typeof value === "object" ?
+                        Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value);
+                total += text.length;
+                if (total > 32 * 1024 * 1024) throw {code: 413};
+                digest = await writingHash(digest + "\u0000" + text);
+                cursor = node.parent;
+            }
+            const status = await client.Request.safeGet("/conversation/{conversation_id}/stream_status", {...options, signal: AbortSignal.timeout(25000)});
+            client.assertCurrent();
+            if (!["COMPLETE", "FAILURE"].includes(status?.status)) throw {code: 412};
+            return digest;
+        };
+        const original = await snapshot();
+        await actionPermission(port, session);
+        let dispatched = false;
+        try {
+            if (await snapshot() !== original) throw {code: 412};
+            client.assertCurrent();
+            dispatched = true;
+            const value = await client.Request.safePost("/conversation/{conversation_id}/save", {...options,
+                signal: AbortSignal.timeout(25000), requestBody: {selected_leaf_id: target.head}});
+            client.assertCurrent();
+            return {conversation: typeof value?.conversation_id === "string" && uuid.test(value.conversation_id) ? value.conversation_id : null,
+                refused: false, dispatched};
+        } catch (failure) {
+            client.assertCurrent();
+            const rejected = failure instanceof client.runtime("GDNt").a && failure.errorKind !== "network" &&
+                [400,401,403,404,409,412,422,429].includes(failure.status);
+            return {conversation: null, refused: !dispatched || rejected, dispatched};
+        }
+    };
     const conversationDeleteOptions = async session => {
         if (!request.scope) throw {code: -1};
         const client = await providerRuntime(session);
@@ -1970,6 +2024,7 @@
                 return;
             }
             if (request.kind === "conversationDeleteOptions") { sendPacket(port, session.scope, await conversationDeleteOptions(session)); return; }
+            if (request.kind === "saveTemporaryChat") { sendPacket(port, session.scope, await saveTemporaryChat(port, session)); return; }
             if (request.kind === "deleteConversation") { sendPacket(port, session.scope, await deleteConversation(port, session)); return; }
             if (request.kind === "conversationDeletion") { sendPacket(port, session.scope, await conversationDeletion(session)); return; }
             if (request.kind === "sendDotMessage") { sendPacket(port, session.scope, await sendDotMessage(port, session)); return; }

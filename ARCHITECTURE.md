@@ -39,6 +39,8 @@ Existing temporary-conversation requests carry the first-party history/training 
 
 Request details presents readable configuration, prompt/files, delivery/confirmation and selected client elapsed milestones. Received-message inspection uses readable text; raw protocol payloads, identifiers and bridge counters remain internal. The same required source and uncertain-operation records continue to protect exact operations. See [presentation and evidence](verification/request-details-work.md).
 
+The native temporary-chat Save action uses an explicitly selected branch and a narrow per-workspace recovery record. UNKNOWN is committed before permission; a returned chat identity is checkpointed before independently verifying its regular saved branch. The result may retain or change the source ID. Unknown results never replay the POST. Confirmed destinations open through native navigation with a fresh scoped graph, preserving the original draft. This is development work distinct from new Temporary Chat creation and complete local privacy policies; see [Save contracts and evidence](verification/temporary-save-work.md).
+
 ## Individual conversation deletion
 
 The native reader, History long-press and archived list share one deletion controller. It uses the dedicated provider DELETE resource, independently identified in the pinned SDK and current public first-party client, rather than the old visibility PATCH or bulk-delete protocol. The ordinary session and existing bounded runtime lookup supply current file-cleanup availability and the provider Request helper. The user chooses associated upload/generated-file cleanup only when offered. Provider URLs, credentials and runtime flags stay inside the nonvisual transport.

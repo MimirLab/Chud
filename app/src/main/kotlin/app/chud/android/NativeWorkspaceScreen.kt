@@ -158,6 +158,14 @@ internal fun NativeWorkspaceScreen(
     }
     LaunchedEffect(account, generation) { deletions.bind(account, generation) }
     DisposableEffect(deletions) { onDispose(deletions::dispose) }
+    val temporarySaves = remember(workspace, turns, steering, regenerations, following, turnDatabase) {
+        TemporaryChatSaveSession(workspace, scope, TemporaryChatSaveJournal(context,
+            if (turnDatabase == "turn-outbox.db") "temporary-chat-save" else "$turnDatabase.temporary-save")) {
+            !turns.occupied && !steering.occupied && !regenerations.occupied && !following.active
+        }
+    }
+    LaunchedEffect(account, generation) { temporarySaves.bind(account, generation) }
+    DisposableEffect(temporarySaves) { onDispose(temporarySaves::dispose) }
     val projectCreation = remember(workspace, turnDatabase) { NewProjectSession(workspace, scope,
         ProjectCreateJournal(context, if (turnDatabase == "turn-outbox.db") "project-actions" else "$turnDatabase.projects")) }
     LaunchedEffect(account, generation) { projectCreation.bind(account, generation) }
@@ -408,6 +416,7 @@ internal fun NativeWorkspaceScreen(
                 ReplyShareStatus(shares)
                 if (account != null && (writingSaves.pending != null || writingSaves.notice != null)) WritingSaveStatus(writingSaves)
                 if (account != null) ConversationDeleteStatus(deletions)
+                if (account != null) TemporaryChatSaveStatus(temporarySaves)
                 if (turns.pending?.request?.takeIf { it.configuration?.branchTarget != null }?.scope?.conversation?.conversation != branches.draft?.id || branches.draft == null) BranchStatus(branches)
                 val pendingHome = turns.pending?.takeIf { turns.address?.conversation == null && turns.visible() }
                 val thread = workspace.thread ?: pendingHome?.let {
@@ -453,6 +462,7 @@ internal fun NativeWorkspaceScreen(
                             regenerations = regenerations,
                             shares = shares,
                             writingSaves = writingSaves,
+                            temporarySaves = temporarySaves,
                             generation = generation,
                         )
                     }
@@ -577,6 +587,7 @@ internal fun NativeWorkspaceScreen(
     workspace.settingsPage?.let { page -> NativeSettingsDialog(workspace, page, appearanceSettings, signIn, openLink = { linkEntryOpen = true },
         requestDelete = deletions::open) }
     ConversationDeleteDialog(deletions)
+    TemporaryChatSaveDialog(temporarySaves) { temporarySaves.close(); openHistory() }
     if (workspace.dot.isOpen) NativeDotWorkspace(workspace) { workspace.followLink(it, openExternal) }
     if (fileSelectionExpired) AlertDialog(
         onDismissRequest = { fileSelectionExpired = false },
@@ -809,6 +820,7 @@ private fun ColumnScope.NativeThreadScreen(
     regenerations: RegenerationSession,
     shares: ReplyShareSession,
     writingSaves: WritingSaveSession,
+    temporarySaves: TemporaryChatSaveSession,
     generation: Long,
 ) {
     val shared = destination is ChatGptLink.SharedConversation || destination is ChatGptLink.SharedPost
@@ -826,6 +838,8 @@ private fun ColumnScope.NativeThreadScreen(
     }
     var alternateHead by rememberSaveable { mutableStateOf(reply.parent.takeIf { !reply.follows && it != thread.selectedHead }) }
     val head = alternateHead?.takeIf(thread::hasNode) ?: thread.selectedHead
+    LaunchedEffect(temporarySaves, thread.id, head) { temporarySaves.view(thread.id, head) }
+    DisposableEffect(temporarySaves, thread.id) { onDispose { temporarySaves.view(null, null) } }
     val currentCopyContext by rememberUpdatedState(Triple(account, generation, sourceConversation to head))
     val branchTargets = remember(thread, head, shared, branchDraft) { if (shared || branchDraft != null) emptyMap() else thread.branchTargets(head) }
     LaunchedEffect(thread.id, head, thread.projectId) {
@@ -1075,6 +1089,11 @@ private fun ColumnScope.NativeThreadScreen(
                     toolsOpen = false
                     requestRename()
                 })
+                if (!shared && branchDraft == null) thread.temporarySaveTarget(head)?.let { saveTarget ->
+                    DropdownMenuItem(text = { Text("Save temporary chat") },
+                        enabled = !loading && !turns.occupied && !steering.occupied && !regenerations.occupied && !following.active,
+                        onClick = { toolsOpen = false; temporarySaves.open(saveTarget) })
+                }
                 if (!shared && branchDraft == null && thread.archived != null) DropdownMenuItem(
                     text = { Text(if (thread.archived == true) "Restore chat" else "Archive chat") },
                     enabled = !loading,
