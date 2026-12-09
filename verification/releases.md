@@ -16,7 +16,19 @@ The README and user guide offer an Obtainium import link encoding [docs/obtainiu
 
 Manual downloads use the [releases list](https://github.com/MimirLab/Chud/releases) and the newest release's APK asset. A version-specific asset URL is for that build only. GitHub's [latest-release endpoint](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) excludes prereleases, so it is unsuitable for tracking every Chud testing build.
 
-The download-documentation check decodes both import links and compares them with the checked-in configuration, checks the HTTPS import redirect and confirms anonymous release discovery selects the published v0.1.73 APK with prereleases included. Rendered Markdown is checked for the copyable source and working import hyperlink. This qualifies the documented configuration and current release discovery; an on-device Obtainium import remains separate. No app binary changes are involved.
+The initial v0.1.73 download-documentation check decoded both import links against the checked-in configuration, checked the HTTPS redirect and anonymous release discovery, and inspected rendered Markdown. That checkpoint did not test an on-device import. The later emulator check below covers the actual Obtainium import and release lookup.
+
+## Obtainium update check — 2026-12-09
+
+Fresh anonymous GitHub release metadata and release HTML expose v0.1.77 first, with one `Chud-0.1.77.apk` asset. The public README and guide import the same `docs/obtainium.json`: prereleases included, latest-tag verification off, release-date sorting, with no version/tag/APK-name filter. The HTTPS import handoff preserves that payload.
+
+An official Obtainium v1.7.5 x86_64 release was installed alongside the retained Chud debug profile in the dedicated emulator. The exact public import reached Obtainium’s confirmation dialog. After confirmation, its entry initially showed **Unknown** for the latest version. A separate update check selected **v0.1.77**, **Chud-0.1.77.apk**, and the repository source. Its native Additional options showed Include prereleases checked, Verify the 'latest' tag unchecked, and Release date sorting. This verifies the updater import and live release selection; no public APK was installed over the differently signed debug app. It does not diagnose the owner’s phone settings or qualify a physical-device APK update.
+
+Obtainium stores imported settings locally. Updating the README does not migrate an existing updater entry. Its [v1.7.5 link handler](https://github.com/ImranR98/Obtainium/blob/v1.7.5/lib/pages/home.dart) treats import and refresh as separate actions. The directory website’s [redirect implementation](https://github.com/ImranR98/apps.obtainium.imranr.dev/blob/main/src/pages/redirect.astro) accepts app/add links, and rejects a refresh link even though Obtainium itself supports it. Do not publish an HTTPS refresh button through that helper. README and guide instead give the native refresh and existing-entry repair steps.
+
+The initial check saw stale v0.1.76 content through the research browser’s cached page. Direct, anonymous no-cache HTTP reads and actual Obtainium lookup returned v0.1.77. Neither that cached research result nor a successful desktop check proves what the phone received. The prior unpublished-development gap remains distinct from updater configuration or refresh errors. No app code, version, signing identity, existing APK or account session is changed for this documentation update.
+
+Applied owner Software Engineering library reference: Thomas/Hunt, *The Pragmatic Programmer*, complete version-verified 1,729-character passage `ce_351c3c914ce390c052fb64224418fad9`, reread for this diagnosis. Its repeatable release procedure informed verification of the exact public import, independent live release discovery and actual updater lookup, rather than inferring delivery from a local build.
 
 ## Signing and verification
 

@@ -12,11 +12,24 @@ Chud requires Android 14 or newer. [Add Chud to Obtainium](https://apps.obtainiu
 https://github.com/MimirLab/Chud
 ```
 
-In Obtainium, enable **Include prereleases**, sort by **Release date**, and leave **Verify the 'latest' tag** off. The import link applies these settings using the [version-independent configuration](obtainium.json). It follows the newest published release, whether a testing or stable build. For other updaters, include prereleases and use their newest-release option for this repository.
+The import link applies the [version-independent configuration](obtainium.json). Confirm the import, then open Obtainium’s **Apps** list and pull down to check for updates. It follows the newest published release, whether a testing or stable build. For other updaters, include prereleases and use their newest-release option for this repository.
 
 For a manual download, open [Chud releases](https://github.com/MimirLab/Chud/releases), expand **Assets** on the newest release and choose `Chud-<version>.apk`. Public builds keep the same signing identity for updates; [signature and checksum instructions](../verification/releases.md#signing-and-verification) are available separately.
 
 If v0.1.73 returns to **ChatGPT sign-in is still required** after entering your email/password or code, update to v0.1.74 or newer and retry sign-in. Install the update over the existing public build to keep your local app state.
+
+## Obtainium updates
+
+The repository URL is a permanent update source. Each check discovers the newest eligible published APK; it does not depend on a version-specific download link. The import link configures Obtainium once. Later edits to this page do not change settings already stored on your phone.
+
+If a newer APK is listed on [Chud releases](https://github.com/MimirLab/Chud/releases) but Obtainium stays on an older version:
+
+1. Open **Chud → Additional options** in Obtainium. Enable **Include prereleases**, select **Release date** under **Sort method**, and disable **Verify the 'latest' tag**. Current testing builds are prereleases.
+2. Return to Obtainium’s **Apps** list and pull down to refresh. Importing a configuration is separate from checking for an update; a fresh import may show **Unknown** until that check runs.
+3. If the source is a single APK download or release tag, replace it with `https://github.com/MimirLab/Chud`. The setup link above can also reimport the source settings; confirm Obtainium’s overwrite prompt, then refresh. Reimporting the updater entry does not reinstall Chud.
+4. Read any update-check error. If GitHub reports a rate limit, wait until the stated reset and retry. If Obtainium says **Installed / Latest**, compare its version with the newest published release.
+
+Local development builds become updater downloads only after their APK is published. Obtainium’s automatic check schedule and Android background restrictions also affect when a new release is noticed. You can always run the manual check above. [Verification and limits](../verification/releases.md#obtainium-update-check--2026-12-09).
 
 ## First launch and workspace
 
