@@ -206,6 +206,7 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
     private fun SQLiteDatabase.requestedTurn(scope: TurnScope, operationId: String): PendingTurn =
         checkNotNull(find(scope, operationId)) { "Staged turn is unavailable." }
 
+    /** Caller holds one transaction across metadata and the chunked payload. */
     private fun SQLiteDatabase.find(scope: TurnScope, operationId: String): PendingTurn? =
         rawQuery(
             "SELECT parent_id, state, receipt, payload_format, observed_parent FROM pending_turn WHERE $turnWhere",
@@ -244,17 +245,22 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
             it.getString(0)
         }
 
-    fun unfinished(account: String): PendingTurn? = readableDatabase.rawQuery(
-        "SELECT account, workspace, conversation, generation, operation_id FROM pending_turn WHERE account = ? AND finished = 0 ORDER BY rowid DESC LIMIT 1",
-        arrayOf(account),
-    ).use {
-        if (!it.moveToFirst()) return@use null
-        val scope = TurnScope(ConversationKey(it.getString(0), it.getString(1), it.getString(2)), it.getLong(3))
-        readableDatabase.find(scope, it.getString(4))
+    // Keep selection, metadata and every ciphertext slice in one snapshot while finish can reseal rows.
+    fun unfinished(account: String): PendingTurn? = readableDatabase.transaction(exclusive = false) {
+        rawQuery(
+            "SELECT account, workspace, conversation, generation, operation_id FROM pending_turn WHERE account = ? AND finished = 0 ORDER BY rowid DESC LIMIT 1",
+            arrayOf(account),
+        ).use {
+            if (!it.moveToFirst()) return@use null
+            val scope = TurnScope(ConversationKey(it.getString(0), it.getString(1), it.getString(2)), it.getLong(3))
+            find(scope, it.getString(4))
+        }
     }
 
     /** A dependency observation does not activate another operation's dispatch scope. */
-    fun inspectFrozen(scope: TurnScope, operationId: String): PendingTurn? = readableDatabase.find(scope, operationId)
+    fun inspectFrozen(scope: TurnScope, operationId: String): PendingTurn? = readableDatabase.transaction(exclusive = false) {
+        find(scope, operationId)
+    }
 
     fun dependencyReference(scope: TurnScope, operationId: String): TurnDependencyReference? = readableDatabase.transaction {
         rawQuery("SELECT parent_id,state,receipt,observed_parent,payload_format,finished,remote_conversation FROM pending_turn WHERE $turnWhere",
@@ -332,23 +338,25 @@ internal class SqliteTurnJournal(context: Context, name: String = "turn-outbox.d
     }
 
     /** Read only; finished controls are requalified against the current saved graph after restart. */
-    fun confirmedInstructions(account: String, conversation: String): List<InstructionReference> = readableDatabase.rawQuery(
-        "SELECT account,workspace,conversation,generation,operation_id,parent_id,payload_format FROM pending_turn WHERE workspace = ? AND conversation = ? AND finished = 1 AND state = ? ORDER BY rowid",
-        arrayOf(account, conversation, TurnState.ACKNOWLEDGED.name),
-    ).use { rows -> buildList {
-        while (rows.moveToNext()) {
-            val scope = TurnScope(ConversationKey(rows.getString(0), rows.getString(1), rows.getString(2)), rows.getLong(3))
-            if (rows.getInt(6) == 2) {
-                readableDatabase.retiredPayload(scope, rows.getString(4), rows.getString(5)).optJSONObject("instruction")?.instructionProof()?.let {
-                    check(it.operationId == rows.getString(4) && it.requestedParent == rows.getString(5) && it.target.conversation == conversation)
-                    add(InstructionReference.Verified(scope, it))
+    fun confirmedInstructions(account: String, conversation: String): List<InstructionReference> = readableDatabase.transaction(exclusive = false) {
+        rawQuery(
+            "SELECT account,workspace,conversation,generation,operation_id,parent_id,payload_format FROM pending_turn WHERE workspace = ? AND conversation = ? AND finished = 1 AND state = ? ORDER BY rowid",
+            arrayOf(account, conversation, TurnState.ACKNOWLEDGED.name),
+        ).use { rows -> buildList {
+            while (rows.moveToNext()) {
+                val scope = TurnScope(ConversationKey(rows.getString(0), rows.getString(1), rows.getString(2)), rows.getLong(3))
+                if (rows.getInt(6) == 2) {
+                    retiredPayload(scope, rows.getString(4), rows.getString(5)).optJSONObject("instruction")?.instructionProof()?.let {
+                        check(it.operationId == rows.getString(4) && it.requestedParent == rows.getString(5) && it.target.conversation == conversation)
+                        add(InstructionReference.Verified(scope, it))
+                    }
+                } else {
+                    val request = requestedTurn(scope, rows.getString(4)).request
+                    if (request.configuration?.steering != null) add(InstructionReference.Intent(request))
                 }
-            } else {
-                val request = readableDatabase.requestedTurn(scope, rows.getString(4)).request
-                if (request.configuration?.steering != null) add(InstructionReference.Intent(request))
             }
-        }
-    } }
+        } }
+    }
 
     private fun SQLiteDatabase.retiredPayload(scope: TurnScope, operation: String, parent: String): JSONObject = JSONObject(
         turnCipher.open(readBlobChunks("pending_turn", "payload", turnWhere, scope.args() + operation, maximum = 65536),

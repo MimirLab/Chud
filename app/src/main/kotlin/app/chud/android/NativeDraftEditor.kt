@@ -255,7 +255,7 @@ private fun DraftComposer(content: @Composable () -> Unit) {
 
 @Composable
 internal fun HomePromptBar(
-    field: TextFieldState, send: (() -> Unit)? = null, sendEnabled: Boolean = true,
+    field: TextFieldState, send: (() -> Unit)? = null, sendEnabled: Boolean = true, sendBlockedReason: String? = null,
     contextActions: @Composable () -> Unit = {},
     actions: @Composable () -> Unit,
 ) {
@@ -274,6 +274,8 @@ internal fun HomePromptBar(
                     expanded = expanded,
                     modifier = Modifier.then(if (expanded) Modifier.weight(1f) else Modifier).focusRequester(focus),
                 )
+                if (field.text.isNotBlank() && !sendEnabled && sendBlockedReason != null)
+                    Text(sendBlockedReason, Modifier.padding(horizontal = 8.dp).testTag("composer_send_status"), style = MaterialTheme.typography.bodySmall)
                 ComposerFooter(expanded, expand, true, action, label, enabled, submit, actions = actions)
             }
         }
@@ -300,6 +302,7 @@ internal fun DraftReplyBar(
     send: ((TextFieldState) -> Unit)? = null,
     sendEnabled: Boolean = true,
     sendLabel: String = "Send message",
+    sendBlockedReason: String? = null,
     draftParent: String? = currentParent,
     queue: ((TextFieldState) -> Unit)? = null,
     queueEnabled: Boolean = true,
@@ -394,15 +397,14 @@ internal fun DraftReplyBar(
                             expanded = expanded,
                             modifier = Modifier.then(if (expanded) Modifier.weight(1f) else Modifier).focusRequester(focus),
                         )
+                        if (!useStop && entry.field.text.isNotBlank() && !sendEnabled && sendBlockedReason != null)
+                            Text(sendBlockedReason, Modifier.padding(horizontal = 8.dp).testTag("composer_send_status"), style = MaterialTheme.typography.bodySmall)
                         ComposerFooter(expanded, expand, entry.loaded, action, actionLabel, actionEnabled, submit,
                             secondaryStop = stop.takeUnless { useStop }, stopEnabled = stopEnabled) { actions(entry.field, entry.loaded) }
-                        if (send != null && entry.field.text.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (queue != null) TextButton(enabled = entry.loaded && queueEnabled,
+                        if (send != null && entry.field.text.isNotBlank() && queue != null)
+                            TextButton(enabled = entry.loaded && queueEnabled,
                                 modifier = Modifier.testTag("queue_message").semantics { contentDescription = "Queue message" },
                                 onClick = { queue(entry.field) }) { Text("Queue message") }
-                            TextButton(enabled = canSave, modifier = Modifier.semantics { contentDescription = "Save draft" },
-                                onClick = saveDraft) { Text("Save draft") }
-                        }
                     }
                 }
                 if (hasSaved || (entry != null && !entry.loaded && entry.error != null)) {

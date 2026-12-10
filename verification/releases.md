@@ -42,6 +42,10 @@ Download the APK and `SHA256SUMS` from the same release. Run `sha256sum -c SHA25
 
 The keystore and password are private local inputs outside the checkout. Their locations are supplied through `CHUD_RELEASE_KEYSTORE` and `CHUD_RELEASE_PASSWORD_FILE` in the external developer configuration. Retain the original signing identity and back it up securely. Losing it prevents ordinary updates to installed public builds. The public certificate uses a generic Chud project subject.
 
+## Send availability and interface polish — v0.1.83
+
+VersionCode84 explains a blocked composer, reconciles acknowledged retries through an exact read-only result check on restore, opens Models on the configured choice and shows reply Retry only on failure. The normal sending composer drops Save draft; the audio deck drops its redundant heading and Android media metadata identifies Chud/the thread. Signed-in Home and README presentation are simplified while the acknowledged sign and service ownership credits remain. [Evidence](composer-polish-0.1.83.md) separates the controlled completed-retry counterexample, one guarded two-message production-UI check and remaining phone qualification. The original signer and permanent Obtainium source remain.
+
 ## Controllable workspace panels — v0.1.82
 
 VersionCode83 moves operation notices into opt-in Activity, keeps questions compact with close/hide/reopen and retained answers, preserves the composer and immediate Stop, and adds compact/expanded/hidden audio presentation with tested pointer seeking. The original signer and permanent Obtainium source remain. The README/guide use reviewed synthetic captures. [Verification](workspace-controls-0.1.82.md) records62distinct passing native cases plus the known debug-OS skip across separate runs,227core cases,25provider suites and remaining physical-device qualification. Existing internal Temporary Chat creation foundations are included without a production creation control; broader creation work remains paused.

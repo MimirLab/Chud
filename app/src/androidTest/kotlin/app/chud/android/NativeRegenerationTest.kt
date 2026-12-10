@@ -33,6 +33,7 @@ class NativeRegenerationTest {
     private val analysis="00000000-0000-0000-0000-000000000005"
     private lateinit var workspace:NativeWorkspaceState
     private open inner class Feed:ProjectFixtureFeed(){
+        var successful=false
         var writes=0;var saved=false;var request:TurnRequest?=null
         val release=CompletableDeferred<Unit>()
         private val original=ProviderModel("original-model","Original model",null,listOf(ProviderThinkingEffort("extended","Extended",null)))
@@ -43,7 +44,7 @@ class NativeRegenerationTest {
               "$newReply":{"parent":"$analysis","message":{"id":"$newReply","author":{"role":"assistant"},"content":"Regenerated reply","status":"finished_successfully","end_turn":true,"metadata":{"model_slug":"original-model","thinking_effort":"extended"}}}""" else ""
             return ProviderResponse.parse("""{"scope":"$account","payload":{"conversation_id":"$id","title":"Native Retry fixture","current_node":"${if(saved)newReply else reply}","mapping":{
               "root":{"parent":null},"$prompt":{"parent":"root","message":{"id":"$prompt","author":{"role":"user"},"content":{"content_type":"text","parts":["Original question"]}}},
-              "$reply":{"parent":"$prompt","message":{"id":"$reply","author":{"role":"assistant"},"content":"Original reply","status":"finished_successfully","end_turn":true,"metadata":{"model_slug":"original-model","thinking_effort":"extended"}}}$extra}}}""").thread(id)
+              "$reply":{"parent":"$prompt","message":{"id":"$reply","author":{"role":"assistant"},"content":"Original reply","status":"${if(successful)"finished_successfully"else"finished_error"}","end_turn":true,"metadata":{"model_slug":"original-model","thinking_effort":"extended"}}}$extra}}}""").thread(id)
         }
         fun message(node:String,hidden:Boolean=false)=ProviderResponse.parse("""{"scope":"$account","payload":{"message":{"id":"$node","author":{"role":"assistant"},"channel":"${if(hidden)"analysis"else"final"}","content":"${if(hidden)"Hidden reasoning"else"Regenerated reply"}","status":"${if(hidden)"in_progress"else"finished_successfully"}","end_turn":${!hidden}}}}""").streamMessage()
         override suspend fun regenerate(request:TurnRequest,observe:suspend(TurnStreamEvent)->Unit):TurnStreamEnd{
@@ -66,7 +67,16 @@ class NativeRegenerationTest {
         }
         ready(hasText("Native Retry fixture") and hasAnyAncestor(hasTestTag("workspace_landing")))
         compose.onNode(hasText("Native Retry fixture") and hasAnyAncestor(hasTestTag("workspace_landing"))).performClick()
-        ready(hasContentDescription("Retry reply"));ready(hasTestTag("reply_composer"))
+        if (!feed.successful) ready(hasContentDescription("Retry reply"))
+        ready(hasTestTag("reply_composer"))
+    }
+    @Test fun aSuccessfulReplyOffersNoRetryAndTheNormalComposerCanSend() {
+        val feed=Feed().apply { successful=true };show(feed)
+        compose.onAllNodesWithContentDescription("Retry reply").assertCountEquals(0)
+        compose.onNodeWithTag("reply_composer").performTextInput("A normal follow-up")
+        compose.onNodeWithContentDescription("Send message").assertIsEnabled()
+        compose.onAllNodesWithContentDescription("Save draft").assertCountEquals(0)
+        assertEquals(0,feed.writes)
     }
     @Test fun directRetryStreamsThinkingThenOneNewReplyAndPreservesIndependentTextCursorModelAndFiles(){
         val feed=Feed();show(feed)
@@ -88,6 +98,7 @@ class NativeRegenerationTest {
         assertEquals("draft-model",stored.choice?.model);assertEquals("Keep staged file.txt",stored.attachments.single().name)
         // Streamed text can appear before independent graph verification publishes the new head.
         compose.waitUntil(10_000){compose.runOnUiThread{workspace.thread?.hasNode(reply)==true&&workspace.thread?.selectedHead==newReply}}
+        compose.onAllNodesWithContentDescription("Retry reply").assertCountEquals(0)
         capture("retry-complete")
     }
     @Test fun unknownResultNeedsActualAnswerReviewAndCannotSendAgainImplicitly(){

@@ -181,8 +181,8 @@ class NativeExpandedComposerTest {
         assertEquals(TextRange(10, 18), selection("reply_composer"))
         compose.onNodeWithTag("reply_composer").performTextInput("reply change")
         val edited = compose.onNodeWithTag("reply_composer").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
-        compose.onNodeWithContentDescription("Save draft").performClick()
-        compose.waitUntil(10_000) { runBlocking { drafts.read(DraftConversation(feed.account, feed.conversation), "final-node")?.text == edited } }
+        compose.onAllNodesWithContentDescription("Save draft").assertCountEquals(0)
+        assertEquals("Saved before expansion", runBlocking { drafts.read(DraftConversation(feed.account, feed.conversation), "final-node")?.text })
         close(); val cursor = selection("reply_composer")
         compose.onNodeWithContentDescription("Expand prompt").performClick(); ready(hasTestTag("expanded_prompt"))
         compose.onNode(hasText("Original question") and hasAnyAncestor(hasTestTag("expanded_prompt"))).assertIsDisplayed()

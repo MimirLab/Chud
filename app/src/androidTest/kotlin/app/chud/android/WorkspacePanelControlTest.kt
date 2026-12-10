@@ -130,6 +130,7 @@ class WorkspacePanelControlTest {
         val root = compose.onNodeWithTag("workspace_surface").fetchSemanticsNode().boundsInRoot
         val header = compose.onNodeWithTag("workspace_title").fetchSemanticsNode().boundsInRoot
         assertTrue("Notices must not push the header down", header.top < root.height * .15f)
+        compose.onNodeWithTag("composer_send_status").assertTextContains("Review the pending instruction in Activity.")
         capture("collapsed")
         compose.onNodeWithContentDescription("Open activity").performClick()
         compose.onNodeWithText("Check response").assertIsDisplayed()

@@ -50,6 +50,8 @@ internal class RegenerationSession(private val context: Context, private val wor
         } }
         observedMessages = restored?.let { value -> disk { it.observedRegenerationMessages(value.request).toSet() } } ?: emptySet()
         pending = restored; ready = true
+        // An acknowledged result can settle from its captured identities without another variant.
+        if (restored?.state == TurnState.ACKNOWLEDGED) verify(restored.request)
     } }
     fun view(conversation: String?, head: String?) { view = conversation?.let { it to head } }
     fun visible(): Boolean {

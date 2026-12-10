@@ -150,8 +150,8 @@ class NativeMekVisualTest {
         val scale = mutableStateOf(1f)
         val workspace = show(appearance, mutableStateOf(true), scale)
         await { workspace.accountScope != null }
-        compose.onNodeWithText(base.getString(R.string.chud_identity)).assertIsDisplayed()
-        compose.onNodeWithText(base.getString(R.string.chud_service_credit)).assertIsDisplayed()
+        compose.onNodeWithText(base.getString(R.string.chud_identity)).assertDoesNotExist()
+        compose.onNodeWithText(base.getString(R.string.chud_service_credit)).assertDoesNotExist()
         capture("parody-home")
         val draft = "Keep my draft while I inspect the client identity."
         compose.onNodeWithTag("home_composer").performTextInput(draft)
@@ -223,9 +223,14 @@ class NativeMekVisualTest {
         val workspace=show(appearance,systemNight,scale,audio)
         compose.onAllNodesWithText("Chud design").onFirst().assertIsDisplayed().performClick();text("Keep the chat fast. Put the loud bits in the chrome.")
         val revision=workspace.thread!!.visibleAssistantReply("reply",MekFixtureFeed.reply)!!.readAloudRevision()
-        val item=ReadAloudItem(ReadAloudTarget(feed.account,MekFixtureFeed.chat,MekFixtureFeed.reply),revision,"Chud design",node="reply",privacy=ConversationPrivacy.Ordinary)
+        val item=ReadAloudItem(ReadAloudTarget(feed.account,MekFixtureFeed.chat,MekFixtureFeed.reply),revision,"Chud design · Message 1",node="reply",privacy=ConversationPrivacy.Ordinary,threadTitle="Chud design")
         compose.runOnUiThread{audio.play(item)}
         await{audio.seekable}
+        compose.runOnIdle {
+            assertEquals("Chud", audio.sessionPlayer().mediaMetadata.title.toString())
+            assertEquals("Chud design", audio.sessionPlayer().mediaMetadata.artist.toString())
+        }
+        compose.onAllNodesWithText("Read Aloud", substring = false).assertCountEquals(0)
         compose.onNodeWithContentDescription("Pause audio").assertExists()
         compose.onNodeWithContentDescription("Expand player").performClick()
         compose.onNodeWithContentDescription("Pause playing reply").performClick()
@@ -263,8 +268,11 @@ class NativeMekVisualTest {
         assertEquals(1, acquisitions)
         compose.onNodeWithTag("read_aloud_source").assertTextEquals("Chud design")
         capture("chat-audio")
-        compose.runOnUiThread{audio.play(item.copy(target=item.target.copy(message="second-synthetic-message"),revision="synthetic-audio-v2"))}
+        compose.runOnUiThread{audio.enqueue(item.copy(target=item.target.copy(message="second-synthetic-message"),revision="synthetic-audio-v2"))}
+        await{audio.queue.size==1}
+        compose.runOnUiThread{audio.next()}
         await{acquisitions==2&&audio.seekable}
+        compose.runOnIdle { assertEquals("Chud design", audio.sessionPlayer().mediaMetadata.artist.toString()) }
         assertEquals(2.5f,audio.speed)
         compose.runOnUiThread{if(audio.playRequested)audio.toggle();systemNight.value=false}
         capture("system-day-audio")

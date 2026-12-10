@@ -126,7 +126,7 @@ class ReadAloudService : MediaSessionService() {
         )
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_read_aloud_notification)
-            .setContentTitle("Read Aloud")
+            .setContentTitle("Chud")
             .setContentText("Preparing audio")
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(openChud())

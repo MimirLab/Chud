@@ -27,6 +27,44 @@ class TurnContentRetirementTest {
     private fun SqliteTurnJournal.payload(): ByteArray = readableDatabase.rawQuery("SELECT payload FROM pending_turn ORDER BY rowid LIMIT 1", null)
         .use { assertTrue(it.moveToFirst()); it.getBlob(0) }
 
+    @Test fun chunkedEncryptedReadsUseOneSnapshotDuringConcurrentResealing() {
+        val large = request.copy(text = request.text.repeat(6))
+        val payloads = SqliteTurnJournal(context, database).use { journal ->
+            journal.activate(scope); journal.stage(large)
+            val first = journal.payload()
+            val identity = arrayOf(account, account, conversation, "3", large.operationId, large.parentMessageId)
+            val cipher = LocalTextCipher("app.chud.android.staged-turn.v1")
+            val second = cipher.seal(cipher.open(first, identity), identity)
+            assertEquals(first.size, second.size); assertTrue(first.size > 4 * 65536)
+            first to second
+        }
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val started = java.util.concurrent.CountDownLatch(1)
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val writer = executor.submit {
+            SqliteTurnJournal(context, database).use { journal ->
+                var index = 0
+                while (!stop.get()) {
+                    val bytes = if (index++ % 2 == 0) payloads.second else payloads.first
+                    val values = android.content.ContentValues().apply { put("payload", bytes) }
+                    check(journal.writableDatabase.update("pending_turn", values, "operation_id=?", arrayOf(large.operationId)) == 1)
+                    started.countDown()
+                    Thread.sleep(1)
+                }
+            }
+        }
+        try {
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            SqliteTurnJournal(context, database).use { journal ->
+                repeat(12) { assertEquals(large, journal.unfinished(account)?.request) }
+            }
+        } finally {
+            stop.set(true)
+            try { writer.get(8, java.util.concurrent.TimeUnit.SECONDS) }
+            finally { executor.shutdownNow() }
+        }
+    }
+
     @Test fun completedInputRetiresItsBodyButKeepsExactReceiptAndQueueDependencyAcrossRestart() {
         val accepted = TurnReceipt.Accepted(request.operationId, scope, request.parentMessageId, "remote-receipt")
         val compact = SqliteTurnJournal(context, database).use { journal ->

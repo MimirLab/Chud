@@ -2,9 +2,15 @@
 
 ![Chud’s scrap knot. Independent parody shell for ChatGPT. ChatGPT is owned and operated by OpenAI.](docs/brand/chud-banner.svg)
 
-**An independent, parody-themed Android shell for ChatGPT.**
+**Your ChatGPT account. A native Android workbench. More levers. More dakka.**
 
 [Get da latest build](#get-da-latest-build) · [Report a bug](https://github.com/MimirLab/Chud/issues/new/choose) · [Read the guide](docs/using-chud.md)
+
+<p align="center">
+<img src="docs/screenshots/home.png" width="30%" alt="Chud's native Home and composer" />
+<img src="docs/screenshots/models.png" width="30%" alt="Native model grid and stepped effort control" />
+<img src="docs/screenshots/audio.png" width="30%" alt="Native conversation and persistent Read Aloud deck" />
+</p>
 
 ## Get da latest build
 
@@ -18,24 +24,25 @@ https://github.com/MimirLab/Chud
 
 **Tracks the newest published APK, including testing builds.** The Obtainium link imports those settings; it contains no pinned version. After confirming the import, open Obtainium’s **Apps** list and pull down to check for updates. Future checks use the same source.
 
+<details>
+<summary>Manual installs and update troubleshooting</summary>
+
 **Already tracking Chud but missing an update?** Open Chud’s **Additional options** in Obtainium: turn **Include prereleases** on, set **Sort method** to **Release date**, and turn **Verify the 'latest' tag** off. Return to **Apps** and pull down to refresh. [Update troubleshooting](docs/using-chud.md#obtainium-updates).
 
 For a manual install, open **Browse APK releases**, expand **Assets** on the newest release and download **Chud-\<version\>.apk**.
 
-<p align="center"><img src="app/src/main/res/drawable-nodpi/chud_scrap_disclaimer.png" width="420" alt="DIS AIN’T CHATGPT. JUST DA DIRTY, UGLY HARNESS. OpenAI owns and runs ChatGPT. We just bolted the shell on. WAAAGH!" /></p>
-
-Chud wraps your own signed-in ChatGPT session in a native Android workspace, with scrap-metal chrome and controls for dedicated users. OpenAI owns and operates ChatGPT, its models and its backend. Chud’s developer builds the client interface. Chud is unaffiliated with and not endorsed by OpenAI.
+</details>
 
 ## More levers. More dakka.
 
-- **Work the controls.** Pick account-available model releases, tiers and thinking effort from the composer. Keep model, effort and files with the draft while you make your next tweak.
+- **Work the controls.** Pick account-available model releases, tiers and thinking effort from the composer. Open on your current selection and keep model, effort and files with the draft while you make your next tweak.
 - **Pick da right gizmo.** Choose the tools offered by your account from the composer menu. Keep that choice with your prompt, files and queued follow-up.
 - **Hammer out da documents.** Open writing panels in a native reader, edit with Preview and Undo/Redo, and save changes to ChatGPT. Browse Library document versions and explicitly restore an earlier version while keeping your unsaved draft. Open current Library images and linked files in native controls.
 - **Keep da dispatch straight.** Read email draft headers, edit the body, and keep its Subject and recipients intact when saving to ChatGPT. Copy or download the draft with its headers.
 - **Watch da work.** Follow streamed thinking summaries, tool activity and supported nested agent updates in their own native tree. Inspect the task and available result while keeping your parent draft ready.
 - **Listen while you build.** Play ChatGPT’s own Read Aloud audio through a compact deck. Expand for a tappable, draggable timeline, buffering, ±15-second skips, speed up to 3× and an audio queue. Minimize or hide the controls while da sound keeps rollin’.
 - **Keep da workbench clear.** Questions wait for your tap. Open, close, hide and reopen them without losing answers. Pending operations live behind Activity, leaving your chat and composer room to breathe.
-- **Keep your place.** Branch drafts, expand long prompts, queue follow-ups and recover uncertain sends through explicit delivery checks.
+- **Keep your place.** Branch drafts, expand long prompts, queue follow-ups and recover uncertain sends through explicit delivery checks. A blocked Send tells ya what needs attention.
 - **Keep da chats worth keepin’.** Save an open temporary chat to your ChatGPT history with a native action and recoverable confirmation.
 - **See wot went out.** Activity’s Request details shows the submitted prompt, model, effort, files, delivery state and useful timing. Read the text received during the request in the same native view.
 - **Bring da loot.** Browse reply image galleries, zoom into diagrams, read native tables and equations, and save generated files through Android’s document picker.
@@ -52,13 +59,10 @@ Chud wraps your own signed-in ChatGPT session in a native Android workspace, wit
 
 The [user guide](docs/using-chud.md) explains the available controls and their current coverage. The [requirements ledger](verification/requirements.csv) tracks the larger machine still being built, including local model assistance, routing and deeper integrations.
 
-## Take a look inside
+<details>
+<summary>More from da workshop</summary>
 
-<p align="center">
-<img src="docs/screenshots/home.png" width="30%" alt="Chud's native Home and composer" />
-<img src="docs/screenshots/models.png" width="30%" alt="Native model grid and stepped effort control" />
-<img src="docs/screenshots/audio.png" width="30%" alt="Native conversation and persistent Read Aloud deck" />
-</p>
+
 
 <p align="center">
 <img src="docs/screenshots/shared-links.png" width="30%" alt="Native shared conversation management with public audience and direct Copy and Remove controls" />
@@ -86,11 +90,18 @@ The [user guide](docs/using-chud.md) explains the available controls and their c
 
 Screenshots use synthetic demonstration data. Model offers and account values come from the signed-in account.
 
-## Bolted together on purpose
+</details>
 
-The crooked plates, lime paint, scrap knot and Mek voice are Chud’s parody identity. It is a lovingly over-equipped shell around a service made by OpenAI. Chud connects directly through your own ChatGPT session. Your account supplies its available features and limits.
+## Wot’s bolted to wot
 
-The parody lives in Chud’s design and writing. ChatGPT’s replies remain the service’s content. Technical documentation uses plain engineering language so humans and agents can build, troubleshoot and inspect the machinery.
+Chud builds the interface. OpenAI owns and operates ChatGPT, its models and its backend. This is an independent, unaffiliated parody-themed client, not an OpenAI product or an independently operated ChatGPT service. Your own account supplies the available features and limits.
+
+<details>
+<summary>Da Mek’s scrap sign</summary>
+
+<p align="center"><img src="app/src/main/res/drawable-nodpi/chud_scrap_disclaimer.png" width="420" alt="DIS AIN’T CHATGPT. JUST DA DIRTY, UGLY HARNESS. OpenAI owns and runs ChatGPT. We just bolted the shell on. WAAAGH!" /></p>
+
+</details>
 
 ## Get into da workshop
 

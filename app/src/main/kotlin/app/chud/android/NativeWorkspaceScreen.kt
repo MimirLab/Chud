@@ -502,6 +502,17 @@ internal fun NativeWorkspaceScreen(
                     if (workspaceAudio != null) ReadAloudQueueBar(workspaceAudio, conversationTitles)
                     if (selected == null) {
                         val entry = account?.let { remember(composer, account) { composer.entry(ComposerAddress(account)) } }
+                        val sendBlock = when {
+                            entry == null || account == null -> "Connect ChatGPT to send."
+                            !queue.ready || !queue.matchesScope(account, generation) -> "Preparing saved messages…"
+                            queue.processing -> "A queued message is sending."
+                            turns.occupied -> "Review the pending message in Activity."
+                            !regenerations.ready -> "Checking saved retries…"
+                            regenerations.occupied -> "Review the pending retry in Activity."
+                            !entry.loaded || entry.busy -> "Preparing the draft…"
+                            !workspace.composerToolReady(entry) -> "The selected tool is unavailable. Choose another tool."
+                            else -> null
+                        }
                         HomePromptBar(promptDraft,
                             contextActions = {
                                 NewChatContextBar(entry, entry?.let { workspace.modelCatalogue?.activeModel(it.choice)?.workMode } == true, workspace.plugins.items,
@@ -510,8 +521,7 @@ internal fun NativeWorkspaceScreen(
                                     selectPlugins = { if (entry != null) { keyboard?.hide(); pluginsTarget = entry } })
                             },
                             send = { if (entry != null) turns.send(entry, promptDraft, composer) },
-                            sendEnabled = entry != null && account != null && queue.ready && queue.matchesScope(account, generation) &&
-                                !queue.processing && !turns.occupied && regenerations.ready && !regenerations.occupied && entry.loaded && !entry.busy && workspace.composerToolReady(entry)) {
+                            sendEnabled = sendBlock == null, sendBlockedReason = sendBlock) {
                             if (entry != null) composerActions(entry, promptDraft, true)
                             else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween) {
@@ -758,12 +768,14 @@ private fun ColumnScope.WorkspaceLanding(
             Modifier.widthIn(max = 380.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(androidx.compose.ui.res.stringResource(R.string.chud_identity),
-                style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(androidx.compose.ui.res.stringResource(R.string.chud_service_credit),
-                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (workspace.needsSignIn) {
+                Text(androidx.compose.ui.res.stringResource(R.string.chud_identity),
+                    style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(androidx.compose.ui.res.stringResource(R.string.chud_service_credit),
+                    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Spacer(Modifier.height(16.dp))
             if (workspace.needsSignIn) {
                 Text("Connect ChatGPT", style = MaterialTheme.typography.headlineMedium,
@@ -1263,6 +1275,7 @@ private fun ColumnScope.NativeThreadScreen(
                             "${thread.title ?: "Conversation"} · Message ${index + 1}",
                             node = message.id,
                             privacy = thread.privacy,
+                            threadTitle = thread.title,
                         )
                         when {
                             queued -> audio.enqueue(item)
@@ -1345,7 +1358,7 @@ private fun ColumnScope.NativeThreadScreen(
                         } else null,
                     shareAction = if (!shared && branchDraft == null && incoming.none { it.sourceMessageId == message.sourceMessageId })
                         branchTargets[message.id]?.let { target -> { ReplyShareAction(shares, target) } } else null,
-                    retryAction = if (!shared && branchDraft == null && incoming.none { it.sourceMessageId == message.sourceMessageId })
+                    retryAction = if (!shared && branchDraft == null && message.completion == app.chud.core.CompletionDisposition.FAILED && incoming.none { it.sourceMessageId == message.sourceMessageId })
                         remember(thread, head, message.id) { thread.regenerationTarget(message.id, head) }?.let { target ->
                             { RegenerateAction(regenerations, !turns.occupied && !externallyActive && !steering.occupied) { regenerations.retry(target, priorControls?.choice) } }
                         } else null,
@@ -1432,6 +1445,18 @@ private fun ColumnScope.NativeThreadScreen(
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (replyPoint != null && replyPoint != head) Text("Draft at an earlier reply point", Modifier.padding(horizontal = 18.dp),
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val sendBlock = when {
+                !queue.ready || !queue.matchesScope(account, generation) -> "Preparing saved messages…"
+                queue.processing -> "A queued message is sending."
+                steering.occupied -> "Review the pending instruction in Activity."
+                !regenerations.ready -> "Checking saved retries…"
+                regenerations.occupied -> "Review the pending retry in Activity."
+                !instructionMode && turns.occupied -> "Review the pending message in Activity."
+                !instructionMode && externallyActive -> "ChatGPT is still replying."
+                entry?.loaded != true || entry.busy -> "Preparing the draft…"
+                !instructionMode && !workspace.composerToolReady(entry) -> "The selected tool is unavailable. Choose another tool."
+                else -> null
+            }
             DraftReplyBar(drafts, DraftConversation(account, thread.id), replyPoint, editor, draftParent = replyParent,
                 send = { field -> if (entry != null) {
                     if (instructionMode) steering.send(entry, field, composer) else {
@@ -1439,8 +1464,7 @@ private fun ColumnScope.NativeThreadScreen(
                         turns.send(entry, field, composer, replyParent = replyPoint)
                     }
                 } },
-                sendEnabled = queue.ready && queue.matchesScope(account, generation) && !queue.processing && !steering.occupied &&
-                    regenerations.ready && !regenerations.occupied && (instructionMode || !turns.occupied && !externallyActive) && entry?.loaded == true && !entry.busy && (instructionMode || workspace.composerToolReady(entry)),
+                sendEnabled = sendBlock == null, sendBlockedReason = sendBlock,
                 sendLabel = if (instructionMode) "Send instruction" else "Send message",
                 stop = if (turns.transmitting && turns.visible()) queue::stopResponse
                     else if (regenerations.busy && regenerations.pending?.request?.configuration?.conversationId == thread.id &&

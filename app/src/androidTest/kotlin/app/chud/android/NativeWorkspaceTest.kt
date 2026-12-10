@@ -1064,6 +1064,9 @@ class NativeWorkspaceTest {
         compose.onNodeWithText("Done").performClick()
         model.assertTextContains(old.title).assertTextContains("High")
         model.performClick()
+        older.assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        newest.assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+        compose.onNodeWithTag("model_tier_sol").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
         scale.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "High"))
         newest.performClick()
         compose.waitUntil(7_000) {
@@ -1087,6 +1090,9 @@ class NativeWorkspaceTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         model.assertTextContains("Max", substring = true)
+        compose.onNodeWithText("Done").performClick()
+        model.performClick()
+        compose.onNodeWithTag("model_other_additional").assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
         newest.performClick()
         compose.waitUntil(7_000) {
             compose.onAllNodes(hasTestTag("active_picker_model") and hasText(fresh.title)).fetchSemanticsNodes().isNotEmpty()

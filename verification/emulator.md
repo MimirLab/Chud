@@ -2,6 +2,8 @@
 
 ## Local developer configuration
 
+The0.1.83 composer increment adds a read-only acknowledged-Retry restore check and visible Send-block reasons. A fresh actual-MainActivity producer verified one new synthetic message plus one follow-up; preserve `no_backup/chud-native-composer-send-check-v1.json` as VERIFIED and never replay it. Together with the sixteen earlier paths there are seventeen counted barriers. Its fixed-flag receipt stays under the configured build root’s `artifacts/composer-polish-work/`; no private screen or body belongs in build evidence. Normal publication APKs must exclude `ComposerSendLiveCheck` and its external init/source. The broader creation work remains paused.
+
 The0.1.82 workspace-control increment retains the schema8-capable profile and latent creation foundations. It adds no production new-Temporary-Chat control and does not authorize resuming the paused broader task. Use the named synthetic panel/audio tests in [workspace control notes](workspace-controls-0.1.82.md); never run unfiltered instrumentation.
 
 Unreleased development after0.1.81 installs a schema8-capable debug build with the existing version/signing identity and retained profile. [Temporary creation notes](temporary-creation-work.md) distinguish this from published0.1.81. Preserve the current/forward-compatible source when rebuilding; do not install a schema7-only older debug binary over an opened schema8 database, reset data or remove historical operation barriers. No public APK is installed by these development checks.

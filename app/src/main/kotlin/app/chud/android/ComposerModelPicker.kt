@@ -79,8 +79,10 @@ internal fun ComposerModelPicker(workspace: NativeWorkspaceState, entry: Compose
     var chosenRelease by remember(entry) { mutableStateOf<String?>(null) }
     val releases = catalogue?.releases.orEmpty()
     val release = releases.firstOrNull { it.version == chosenRelease }
+        ?: releases.firstOrNull { group -> group.models.values.any { it.id == activeId } }
         ?: releases.firstOrNull { it.models.isNotEmpty() } ?: releases.firstOrNull()
-    var otherOpen by remember(entry) { mutableStateOf(false) }
+    var otherChoice by remember(entry) { mutableStateOf<Boolean?>(null) }
+    val otherOpen = otherChoice ?: (activeId != null && catalogue?.otherModels?.any { it.id == activeId } == true)
 
     fun choose(model: ProviderModel, effort: String? = null, changingModel: Boolean = false) {
         val current = workspace.modelCatalogue ?: return
@@ -160,7 +162,7 @@ internal fun ComposerModelPicker(workspace: NativeWorkspaceState, entry: Compose
                     models.isNotEmpty() && models.all { it.workMode } && catalogue.otherModels.none { it.workMode }
                 }
                 val otherLabel = if (chatModels) "Chat models" else "Other models"
-                if (release != null) TextButton(onClick = { otherOpen = !otherOpen }) {
+                if (release != null) TextButton(onClick = { otherChoice = !otherOpen }) {
                     Text(if (otherOpen) "Hide ${otherLabel.lowercase()}" else otherLabel)
                 }
                 if (release == null || otherOpen) {

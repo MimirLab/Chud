@@ -244,8 +244,8 @@ internal class ReadAloudPlayback(
         val known = listOfNotNull(named, current) + entries
         entries = updated.filter { it.target.scope to it.target.conversation !in deletedConversations &&
             (it.privacy.permitsAutomaticPersistence || it.target.conversation == reader) }.map { item ->
-            val name = known.firstOrNull { it.sameReply(item) && it.name.isNotBlank() }?.name
-            if (name == null) item else item.copy(name = name)
+            val label = known.firstOrNull { it.sameReply(item) && it.name.isNotBlank() }
+            if (label == null) item else item.copy(name = label.name, threadTitle = label.threadTitle)
         }
         publishQueue()
     }
@@ -413,7 +413,7 @@ internal class ReadAloudPlayback(
         val active = player ?: createPlayer()
         val media = MediaItem.Builder()
             .setUri(audio.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle("Read Aloud").setArtist("Chud").build())
+            .setMediaMetadata(MediaMetadata.Builder().setTitle("Chud").setArtist(current?.threadTitle ?: current?.name?.ifBlank { "Conversation" } ?: "Conversation").build())
             .build()
         val extractors = ExtractorsFactory {
             DefaultExtractorsFactory().createExtractors().map { extractor ->

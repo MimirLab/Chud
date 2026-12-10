@@ -39,7 +39,7 @@ class ReadAloudMediaServiceTest {
     @Test
     fun playsScreenOffAfterActivityClosesAndHandlesMediaKeys() = runBlocking<Unit> {
         val scope = "synthetic-media-${UUID.randomUUID()}"
-        val item = ReadAloudItem(ReadAloudTarget(scope, "fixture", "audio"), "retained-v1", "Private fixture caption", privacy = ConversationPrivacy.Ordinary)
+        val item = ReadAloudItem(ReadAloudTarget(scope, "fixture", "audio"), "retained-v1", "Private fixture caption", privacy = ConversationPrivacy.Ordinary, threadTitle = "Synthetic workshop")
         val nextItem = item.copy(target = item.target.copy(message = "next-audio"))
         val files = ReadAloudFiles(context)
         val data = silentWav(seconds = 22)
@@ -122,7 +122,8 @@ class ReadAloudMediaServiceTest {
             val connected = withContext(Dispatchers.IO) { connect.get(8, TimeUnit.SECONDS) }
             controller = connected
             withContext(Dispatchers.Main) {
-                assertEquals("Read Aloud", connected.mediaMetadata.title?.toString())
+                assertEquals("Chud", connected.mediaMetadata.title?.toString())
+                assertEquals("Synthetic workshop", connected.mediaMetadata.artist?.toString())
                 assertFalse(connected.availableCommands.contains(Player.COMMAND_CHANGE_MEDIA_ITEMS))
                 assertFalse(connected.availableCommands.contains(Player.COMMAND_SET_MEDIA_ITEM))
             }

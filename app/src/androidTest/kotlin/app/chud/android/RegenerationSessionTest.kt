@@ -130,8 +130,8 @@ class RegenerationSessionTest {
         val(workspace,session,target)=open(feed,name);session.retry(target,null);until{!session.busy}
         assertEquals(TurnState.ACKNOWLEDGED,session.pending?.state);assertEquals(1,feed.writes)
         val restored=RegenerationSession(context,workspace,this,name);restored.bind(feed.account,workspace.workspaceGeneration);until{!restored.busy};restored.view(id,reply)
-        assertEquals(1,feed.writes);restored.check();until{!restored.busy}
-        assertNull(restored.pending);assertEquals(final,workspace.thread?.selectedHead);assertEquals(1,feed.writes)
+        assertFalse("A completed saved retry must not keep ordinary Send occupied after restore", restored.occupied)
+        assertNull(restored.pending);assertEquals(final,restored.completedHead);assertEquals(1,feed.writes)
     }
     @Test fun aNewAnswerWithoutItsCapturedIdentityCannotBeAttributedAfterRestart()=run{name->
         val feed=object:Feed(){override suspend fun regenerate(request:TurnRequest,observe:suspend(TurnStreamEvent)->Unit):TurnStreamEnd{

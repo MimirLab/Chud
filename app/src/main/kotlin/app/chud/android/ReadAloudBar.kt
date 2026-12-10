@@ -140,8 +140,7 @@ internal fun ReadAloudQueueBar(
                 }
                 if(!expanded) WorkspaceIconButton(if (pause) WorkspaceGlyph.PAUSE else WorkspaceGlyph.PLAY, label, audio::toggle)
                 Column(Modifier.weight(1f).padding(start=4.dp)) {
-                    MekSectionLabel("Read Aloud")
-                    Text(current.name.ifBlank {"Current reply"},style=MaterialTheme.typography.labelSmall,
+                    Text(current.threadTitle ?: current.name.ifBlank {"Current reply"},style=MaterialTheme.typography.labelSmall,
                         color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,
                         modifier=Modifier.testTag("read_aloud_source"))
                 }

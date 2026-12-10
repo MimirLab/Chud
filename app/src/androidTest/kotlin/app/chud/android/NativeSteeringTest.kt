@@ -129,7 +129,8 @@ class NativeSteeringTest {
         }
         compose.waitUntil(7_000) { compose.onAllNodes(hasTestTag("reply_composer")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("reply_composer").performTextInput("Original native task")
-        compose.onNodeWithContentDescription("Send message").performClick()
+        compose.waitUntil(7_000) { compose.onAllNodes(hasContentDescription("Send message") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Send message").assertIsEnabled().performClick()
         compose.waitUntil(7_000) { compose.onAllNodes(hasText("Send an instruction to the running task")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Stop response").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithTag("reply_composer").performTextInput("Refine the running task")

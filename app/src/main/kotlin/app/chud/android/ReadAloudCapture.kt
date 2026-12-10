@@ -179,6 +179,7 @@ internal data class ReadAloudItem(
     val name: String,
     val node: String = target.message,
     val privacy: ConversationPrivacy = ConversationPrivacy.Unknown,
+    val threadTitle: String? = null,
 ) {
     fun sameReply(other: ReadAloudItem): Boolean = target == other.target && revision == other.revision
 }
